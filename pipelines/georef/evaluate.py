@@ -13,7 +13,7 @@
 import sys, re, json, pickle, duckdb, numpy as np
 from duckdb_extensions import import_extension
 city, placed = sys.argv[1], sys.argv[2]
-import_extension('spatial', force_install=True); c = duckdb.connect(); c.load_extension('spatial'); c.sql('SET geometry_always_xy=true')
+c = duckdb.connect(config={'extension_directory': '.duckdb_extensions'}); import_extension('spatial', con=c); c.load_extension('spatial'); c.sql('SET geometry_always_xy=true')
 K = '〇一二三四五六七八九'
 z2h = lambda s: s.translate(str.maketrans('０１２３４５６７８９', '0123456789'))
 rows = []
