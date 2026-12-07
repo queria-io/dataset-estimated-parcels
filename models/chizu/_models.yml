@@ -1,0 +1,13 @@
+version: 2
+
+models:
+  - name: parcel
+    columns:
+      - name: fude_id
+        data_tests: [not_null]
+      - name: geometry
+        data_tests: [not_null]
+  - name: city
+    columns:
+      - name: city_code
+        data_tests: [unique, not_null]

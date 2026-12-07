@@ -1,0 +1,16 @@
+name: "estimated_parcels"
+version: "1.0.0"
+
+profile: "estimated_parcels"
+
+model-paths: ["models"]
+macro-paths: ["shared/macros"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  estimated_parcels:
+    +database: estimated_parcels
+    +materialized: table

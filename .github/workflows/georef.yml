@@ -1,0 +1,73 @@
+name: Georef
+
+# scripts/georef.sh と同じことを GitHub Actions で行う。手元で回せないときに手で動かす。
+# 市区町村ごとに位置合わせを計算し、方法のバージョンごとのリリース（georef-v<VERSION>）に置いて、
+# 終わったらデータセットを作り直す（Apply）
+on:
+  workflow_dispatch:
+    inputs:
+      city:
+        description: 市区町村コード（5 桁）。空なら cities.yml のうち結果の無いもの
+        required: false
+
+concurrency:
+  group: georef
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      cities: ${{ steps.plan.outputs.cities }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CITY: ${{ inputs.city }}
+        run: |
+          tag="georef-v$(cat pipelines/georef/VERSION)"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" --notes "位置合わせの方法 v$(cat pipelines/georef/VERSION) の市区町村ごとの結果"
+          have=$(gh release view "$tag" --json assets --jq '[.assets[].name]')
+          if [ -n "$CITY" ]; then want="[\"$CITY\"]"; else want=$(yq -o=json '[.cities[].code]' cities.yml); fi
+          cities=$(jq -cn --argjson w "$want" --argjson h "$have" '[$w[] | select(($h | index(. + ".parquet")) | not)]')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "cities=$cities" >> "$GITHUB_OUTPUT"
+          echo "$tag: $cities"
+
+  run:
+    needs: plan
+    if: needs.plan.outputs.cities != '[]'
+    runs-on: ubuntu-latest
+    # 任意座標系の筆が 3.6 万筆の市で 4 並列 45 分ほど。筆の数にほぼ比例する
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        city: ${{ fromJson(needs.plan.outputs.cities) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --only-group georef
+      - run: uv run --no-sync pipelines/georef/run.sh ${{ matrix.city }} work out
+        env:
+          PY: python
+          PROCS: 4
+      - run: uv run --no-sync python pipelines/georef/gate.py out/${{ matrix.city }}.json
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ needs.plan.outputs.tag }}" out/${{ matrix.city }}.parquet out/${{ matrix.city }}.json --clobber
+
+  apply:
+    needs: [plan, run]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run sync.yml --repo "${{ github.repository }}"
