@@ -24,4 +24,7 @@ georef = [
     "rasterio>=1.4",
     "lxml>=5",
     "pyarrow>=18",
+    "matplotlib>=3.9",
+    "pillow>=11",
+    "requests>=2.32",
 ]
