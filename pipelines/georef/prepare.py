@@ -12,7 +12,7 @@ import pyarrow as pa, pyarrow.parquet as pq
 
 city = sys.argv[1]
 EXT = ['httpfs', 'ducklake', 'spatial']
-for e in EXT: import_extension(e)
+for e in EXT: import_extension(e, force_install=True)  # 手元に別の入手元の同じ拡張があっても、同梱のものに入れ替える
 c = duckdb.connect()
 for e in EXT: c.load_extension(e)
 c.sql("SET geometry_always_xy = true")
