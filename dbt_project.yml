@@ -1,7 +1,7 @@
-name: "kozu"
+name: "estimated_parcels"
 version: "1.0.0"
 
-profile: "kozu"
+profile: "estimated_parcels"
 
 model-paths: ["models"]
 macro-paths: ["shared/macros"]
@@ -11,6 +11,6 @@ clean-targets:
   - "dbt_packages"
 
 models:
-  kozu:
-    +database: kozu
+  estimated_parcels:
+    +database: estimated_parcels
     +materialized: table

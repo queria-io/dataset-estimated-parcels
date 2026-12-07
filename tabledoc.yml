@@ -1,6 +1,6 @@
 $schema: https://tabledoc.queria.io/schemas/dataset/v1.json
-name: kozu
-title: 公図の筆の推定位置
+name: estimated_parcels
+title: 登記所備付地図の筆の推定位置
 description: |-
   法務省の登記所備付地図のうち、任意座標系の図面（主に公図）の筆を、建物の外形と道路に合わせて経緯度に置いたデータセットです。合わせた結果が確かな筆だけを収録します。位置は推定で、登記の境界を示すものではありません。
 
@@ -34,5 +34,5 @@ sources:
 spatial_coverage: [JP]
 update_frequency: irregular
 schemas:
-  - name: kozu
-    title: 公図の筆の推定位置
+  - name: chizu
+    title: 登記所備付地図の筆の推定位置

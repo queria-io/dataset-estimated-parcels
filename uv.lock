@@ -220,7 +220,7 @@ wheels = [
 ]
 
 [[package]]
-name = "dataset-kozu"
+name = "dataset-estimated-parcels"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

@@ -20,6 +20,6 @@ jobs:
       id-token: write
     uses: queria-io/dataset-shared/.github/workflows/sync.yml@main
     with:
-      dataset_name: kozu
+      dataset_name: estimated_parcels
     secrets:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

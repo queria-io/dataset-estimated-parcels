@@ -28,7 +28,7 @@ def cities() -> list[dict]:
 
 
 def download_results(repo: str | None = None) -> None:
-    repo = repo or os.environ.get("GITHUB_REPOSITORY") or "queria-io/dataset-kozu"
+    repo = repo or os.environ.get("GITHUB_REPOSITORY") or "queria-io/dataset-estimated-parcels"
     tag = f"georef-v{version()}"
     (DATA / "parcel").mkdir(parents=True, exist_ok=True)
     rows = []
