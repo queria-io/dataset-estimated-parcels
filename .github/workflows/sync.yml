@@ -1,11 +1,7 @@
 name: Apply
 
+# main への push では Georef のワークフローが計算を終えてから呼ぶ（計算の要らない変更でも同じ）
 on:
-  push:
-    branches: [main]
-    # 結果の取り方・表の作り方・説明を変えたとき。cities.yml と方法の変更は Georef が回し終えてから呼ぶ
-    paths: [main.py, pipelines/download.py, models/**, tabledoc.yml]
-  # Georef のワークフローが結果を置いたあとに呼ぶ
   workflow_dispatch:
 
 concurrency:

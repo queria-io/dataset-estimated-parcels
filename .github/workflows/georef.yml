@@ -1,11 +1,11 @@
 name: Georef
 
 # 市区町村ごとに位置合わせを計算し、方法のバージョンごとのリリース（georef-v<VERSION>）に置く。
-# cities.yml に足した市区町村と、方法を変えたとき（VERSION を上げる）にまだ結果の無い市区町村だけを回す
+# cities.yml に足した市区町村と、方法を変えたとき（VERSION を上げる）にまだ結果の無い市区町村だけを回し、
+# 終わったらデータセットを作り直す（Apply）
 on:
   push:
     branches: [main]
-    paths: [cities.yml, pipelines/georef/**]
   workflow_dispatch:
     inputs:
       city:
@@ -66,8 +66,8 @@ jobs:
         run: gh release upload "${{ needs.plan.outputs.tag }}" out/${{ matrix.city }}.parquet out/${{ matrix.city }}.json --clobber
 
   apply:
-    needs: run
-    if: always() && needs.run.result != 'skipped'
+    needs: [plan, run]
+    if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - env:
