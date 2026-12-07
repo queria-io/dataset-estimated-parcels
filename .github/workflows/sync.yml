@@ -1,0 +1,25 @@
+name: Apply
+
+on:
+  push:
+    branches: [main]
+    # 結果の取り方・表の作り方・説明を変えたとき。cities.yml と方法の変更は Georef が回し終えてから呼ぶ
+    paths: [main.py, pipelines/download.py, models/**, tabledoc.yml]
+  # Georef のワークフローが結果を置いたあとに呼ぶ
+  workflow_dispatch:
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # Queria への書き込みは GitHub Actions の OIDC で 1 時間のトークンを取って行う
+    permissions:
+      contents: read
+      id-token: write
+    uses: queria-io/dataset-shared/.github/workflows/sync.yml@main
+    with:
+      dataset_name: kozu
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
