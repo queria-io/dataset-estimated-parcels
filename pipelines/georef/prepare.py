@@ -12,9 +12,9 @@ import pyarrow as pa, pyarrow.parquet as pq
 
 city = sys.argv[1]
 EXT = ['httpfs', 'ducklake', 'spatial']
-for e in EXT: import_extension(e)
-c = duckdb.connect()
-for e in EXT: c.load_extension(e)
+# 拡張は作業ディレクトリの中に入れる。手元にほかの入手元から入れた同じ拡張があっても影響しない
+c = duckdb.connect(config={'extension_directory': '.duckdb_extensions'})
+for e in EXT: import_extension(e, con=c); c.load_extension(e)
 c.sql("SET geometry_always_xy = true")
 for alias, ds in [('g', 'geospatial'), ('o', 'overturemaps'), ('e', 'e_stat'), ('rl', 'reinfolib')]:
     c.sql(f"ATTACH 'ducklake:https://data.queria.io/{ds}/metadata.db' AS {alias} (READ_ONLY)")

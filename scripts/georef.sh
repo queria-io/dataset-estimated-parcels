@@ -13,9 +13,9 @@ export PROCS=${PROCS:-$(getconf _NPROCESSORS_ONLN)} PY=python
 gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 ||
   gh release create "$TAG" -R "$REPO" --title "$TAG" --notes "位置合わせの方法 v${TAG#georef-v} の市区町村ごとの結果"
 HAVE=$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name')
+uv sync --group georef -q
 CITIES=("$@")
 [ ${#CITIES[@]} -gt 0 ] || CITIES=($(uv run --no-sync python -c "import yaml; print(' '.join(c['code'] for c in yaml.safe_load(open('cities.yml'))['cities']))"))
-uv sync --group georef -q
 for C in "${CITIES[@]}"; do
   if grep -qx "$C.parquet" <<<"$HAVE"; then echo "$C: already in $TAG"; continue; fi
   uv run --no-sync pipelines/georef/run.sh "$C" "$WORK/$TAG/$C" "$WORK/$TAG/out"
