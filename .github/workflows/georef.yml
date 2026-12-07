@@ -45,7 +45,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.cities != '[]'
     runs-on: ubuntu-latest
-    # 任意座標系の筆が 10 万筆の市で 4〜5 時間かかる
+    # 任意座標系の筆が 3.6 万筆の市で 4 並列 45 分ほど。筆の数にほぼ比例する
     timeout-minutes: 350
     strategy:
       fail-fast: false
