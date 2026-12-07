@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# まだ結果の無い市区町村を手元で計算し、公開の基準を満たした結果をリリース（georef-v<VERSION>）に置いて、
+# データセットの作り直し（Apply）を呼ぶ。途中で止まっても、同じコマンドで続きから進む。
+# 使い方: scripts/georef.sh [市区町村コード ...]（省略すると cities.yml のうち結果の無いもの）
+# 環境変数: WORK（作業ディレクトリ、既定 ~/.cache/estimated-parcels）、PROCS（並列数、既定は CPU の数）
+# gh（このリポジトリへの書き込み権限）と uv が要る
+set -euo pipefail
+cd "$(dirname "$0")/.."
+REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+TAG="georef-v$(cat pipelines/georef/VERSION)"
+WORK=${WORK:-$HOME/.cache/estimated-parcels}
+export PROCS=${PROCS:-$(getconf _NPROCESSORS_ONLN)} PY=python
+gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 ||
+  gh release create "$TAG" -R "$REPO" --title "$TAG" --notes "位置合わせの方法 v${TAG#georef-v} の市区町村ごとの結果"
+HAVE=$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name')
+CITIES=("$@")
+[ ${#CITIES[@]} -gt 0 ] || CITIES=($(uv run --no-sync python -c "import yaml; print(' '.join(c['code'] for c in yaml.safe_load(open('cities.yml'))['cities']))"))
+uv sync --group georef -q
+for C in "${CITIES[@]}"; do
+  if grep -qx "$C.parquet" <<<"$HAVE"; then echo "$C: already in $TAG"; continue; fi
+  uv run --no-sync pipelines/georef/run.sh "$C" "$WORK/$TAG/$C" "$WORK/$TAG/out"
+  if uv run --no-sync python pipelines/georef/gate.py "$WORK/$TAG/out/$C.json"; then
+    gh release upload "$TAG" -R "$REPO" "$WORK/$TAG/out/$C.parquet" "$WORK/$TAG/out/$C.json" --clobber
+  fi
+done
+gh workflow run sync.yml -R "$REPO"

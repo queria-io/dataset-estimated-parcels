@@ -61,6 +61,6 @@ WHERE city_code = '13215';
 
 ## 市区町村を足す
 
-`cities.yml` に市区町村コードと名前を足します。main に入ると、GitHub Actions の Georef がまだ結果の無い市区町村を計算し、公開の基準を満たせば結果をリリース（`georef-v<バージョン>`）に置いて、データセットを作り直します。
+`cities.yml` に市区町村コードと名前を足して main に入れたあと、`scripts/georef.sh` を動かします。まだ結果の無い市区町村を計算し、公開の基準を満たした結果をリリース（`georef-v<バージョン>`）に置いて、データセットを作り直します。手元で回せないときは、GitHub Actions の Georef を手で動かしても同じことができます。
 
-求め方を変えたときは `pipelines/georef/VERSION` を 1 つ上げます。すべての市区町村を新しい方法で計算し直します。PR には、変える前と後の評価の数字（`run.sh` が書く JSON）を書きます。
+求め方を変えたときは `pipelines/georef/VERSION` を 1 つ上げます。`scripts/georef.sh` がすべての市区町村を新しい方法で計算し直します。PR には、変える前と後の評価の数字（`run.sh` が書く JSON）を書きます。

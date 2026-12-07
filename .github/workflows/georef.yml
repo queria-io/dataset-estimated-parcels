@@ -1,11 +1,9 @@
 name: Georef
 
-# 市区町村ごとに位置合わせを計算し、方法のバージョンごとのリリース（georef-v<VERSION>）に置く。
-# cities.yml に足した市区町村と、方法を変えたとき（VERSION を上げる）にまだ結果の無い市区町村だけを回し、
+# scripts/georef.sh と同じことを GitHub Actions で行う。手元で回せないときに手で動かす。
+# 市区町村ごとに位置合わせを計算し、方法のバージョンごとのリリース（georef-v<VERSION>）に置いて、
 # 終わったらデータセットを作り直す（Apply）
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       city:

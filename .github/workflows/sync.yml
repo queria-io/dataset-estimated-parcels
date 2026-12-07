@@ -1,6 +1,6 @@
 name: Apply
 
-# main への push では Georef のワークフローが計算を終えてから呼ぶ（計算の要らない変更でも同じ）
+# 位置合わせの結果をリリースに置いたあとに呼ぶ（scripts/georef.sh か Georef のワークフローの最後）
 on:
   workflow_dispatch:
 
