@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 市区町村 1 つを最初から最後まで回し、確信ありの筆と評価の数字を出す。
+# 市区町村 1 つを最初から最後まで回し、確信ありの筆と評価の数字、航空写真に重ねた図を出す。
 # 途中で止まっても、同じコマンドでやり直せば続きから進む。
 # 使い方: run.sh <city_code 5 桁> <作業ディレクトリ> <出力ディレクトリ>   環境変数 PROCS（並列数、既定 4）
 set -euo pipefail
@@ -20,4 +20,5 @@ LG=$($PY -c "import duckdb; print(tuple(sorted(x for (x,) in duckdb.sql(\"select
 [ -f p4.parquet ] || $PY "$S/analyze.py" p4.pkl "$C" p4.parquet
 for p in p1 p2 p3 p4; do echo "{\"pass\": \"$p\", \"metrics\": $($PY "$S/evaluate.py" "$C" $p.parquet)}"; done > "$O/$C.json"
 $PY "$S/export.py" "$C" "$O/$C.parquet"
+$PY "$S/figure.py" "$C" "$O/$C.parquet" "$O"
 cat "$O/$C.json"

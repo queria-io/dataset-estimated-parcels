@@ -20,7 +20,7 @@ for C in "${CITIES[@]}"; do
   if grep -qx "$C.parquet" <<<"$HAVE"; then echo "$C: already in $TAG"; continue; fi
   uv run --no-sync pipelines/georef/run.sh "$C" "$WORK/$TAG/$C" "$WORK/$TAG/out"
   if uv run --no-sync python pipelines/georef/gate.py "$WORK/$TAG/out/$C.json"; then
-    gh release upload "$TAG" -R "$REPO" "$WORK/$TAG/out/$C.parquet" "$WORK/$TAG/out/$C.json" --clobber
+    gh release upload "$TAG" -R "$REPO" "$WORK/$TAG/out/$C".{parquet,json} "$WORK/$TAG/out/$C"-*.png --clobber
   fi
 done
 gh workflow run sync.yml -R "$REPO"
