@@ -1,4 +1,5 @@
 """任意座標系の図面を、町丁目の境界と建物の外形に合わせて実座標へ置く。"""
+import re
 import numpy as np, duckdb, shapely
 from shapely import wkb
 from shapely.ops import unary_union
@@ -12,8 +13,17 @@ RES = 0.5  # ラスタの解像度 (m)
 
 
 def norm_town(oaza, chome):
+    """町字の名前をそろえる。小地域の名前には「大字」が付かないので外す"""
     c = "".join(KAN.get(ch, ch) for ch in (chome or ""))
-    return ((oaza or "") + c).replace("ヶ", "ケ")
+    return re.sub(r"^大字", "", (oaza or "") + c).replace("ヶ", "ケ")
+
+
+def load_towns(c, city):
+    """町丁目（e-Stat の小地域）の境界を名前ごとにまとめる。同じ名前で複数に分かれた小地域は 1 つにつなぐ"""
+    parts = {}
+    for name, g in c.sql(f"select area_name, g from 'sa.parquet' where key_code like '{city}%' and area_name is not null").fetchall():
+        parts.setdefault(norm_town(name, ""), []).append(proj(wkb.loads(bytes(g))))
+    return {k: unary_union(v) for k, v in parts.items()}
 
 
 def proj(geom):
@@ -63,7 +73,7 @@ def load_map(c, file):
                 geoms=geoms[keep], cen=cen[keep])
 
 
-def coarse(m, towns_real):
+def coarse(m, towns_real, low=0.6):
     """町丁目ごとの筆の和集合の重心を、境界の重心に合わせる。"""
     uv, xy, w = [], [], []
     for t in np.unique(m["towns"]):
@@ -72,8 +82,11 @@ def coarse(m, towns_real):
         u = unary_union(list(m["geoms"][m["towns"] == t]))
         r = towns_real[t]
         cover = u.area / r.area
-        if 0.6 < cover < 1.1:  # 町丁目をほぼ覆う図面だけ使う
+        if low < cover < 1.1:  # 町丁目をほぼ覆う図面だけ使う
             uv.append([u.centroid.x, u.centroid.y]); xy.append([r.centroid.x, r.centroid.y]); w.append(r.area)
+    if not uv and low > 0.2:
+        # 大字が広く、1 つの図面が大字の一部しか覆わない地域（農地・山林）。粗い置き方でも、あとの周で探し直す
+        return coarse(m, towns_real, 0.2)
     uv, xy = np.array(uv), np.array(xy)
     if len(uv) >= 2:
         p = fit_similarity(uv, xy, np.array(w))

@@ -12,14 +12,14 @@ def parse(loc):
     m = re.match(r'(.+?)([０-９]+|[一二三四五六七八九])丁目([０-９]+)番([０-９]+)', loc) or re.match(r'(.+?)()([０-９]+)番([０-９]+)', loc)
     if not m: return None
     o, ch, b, g = m.groups()
-    return o.replace('ヶ', 'ケ'), str(K.index(ch)) if ch and ch in K else z2h(ch), f'{int(z2h(b))}-{int(z2h(g))}'
+    return re.sub(r'^大字', '', o).replace('ヶ', 'ケ'), str(K.index(ch)) if ch and ch in K else z2h(ch), f'{int(z2h(b))}-{int(z2h(g))}'
 anc = {}
 for cc, loc, lng, lat in json.load(open('anchors.json')):
     k = parse(loc)
     if k and cc == city[:5]: anc[k] = proj(shapely.Point(lng, lat))
 key2id = {}
 for f, i, o, ch, cb in c.sql(f"select file, fude_id, oaza, chome, chiban from 'p.parquet' where city_code='{city}'").fetchall():
-    k = ((o or '').replace('ヶ', 'ケ'), z2h((ch or '').replace('丁目', '')), cb)
+    k = (re.sub(r'^大字', '', o or '').replace('ヶ', 'ケ'), z2h((ch or '').replace('丁目', '')), cb)
     if k in anc: key2id[(f, i)] = anc[k]
 res = pickle.load(open(chk, 'rb'))['res']
 geo = P2.geo if P2.city == city else None

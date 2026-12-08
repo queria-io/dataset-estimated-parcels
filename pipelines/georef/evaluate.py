@@ -22,10 +22,10 @@ for cc, loc, lng, lat in json.load(open('anchors.json')):
     if not m: continue
     o, ch, b, g = m.groups()
     ch = str(K.index(ch)) if ch in K else z2h(ch)
-    rows.append((o.replace('ヶ', 'ケ'), ch, f'{int(z2h(b))}-{int(z2h(g))}', lng, lat))
+    rows.append((re.sub(r'^大字', '', o).replace('ヶ', 'ケ'), ch, f'{int(z2h(b))}-{int(z2h(g))}', lng, lat))
 c.execute("create table a(oaza varchar, ch varchar, chiban varchar, lng double, lat double)")
 if rows: c.executemany("insert into a values (?,?,?,?,?)", sorted(set(rows)))
-hits = c.sql(f"""with p as (select *, replace(coalesce(oaza,''),'ヶ','ケ') o2,
+hits = c.sql(f"""with p as (select *, regexp_replace(replace(coalesce(oaza,''),'ヶ','ケ'),'^大字','') o2,
     regexp_replace(translate(coalesce(chome,''),'０１２３４５６７８９','0123456789'),'丁目','') c2 from '{placed}' where geometry is not null)
   select a.oaza || a.ch || '-' || a.chiban, ST_Distance(ST_Transform(ST_Point(a.lng,a.lat),'EPSG:4326','EPSG:6677'),
     ST_Transform(ST_GeomFromWKB(p.geometry),'EPSG:4326','EPSG:6677')) d
