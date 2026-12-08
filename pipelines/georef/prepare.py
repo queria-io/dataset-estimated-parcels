@@ -1,7 +1,7 @@
 """市区町村 1 つ分の材料を、作業ディレクトリ（カレントディレクトリ）に集める。
 
 使い方: python prepare.py <city_code 5 桁>
-作るもの: p.parquet（筆）、sa.parquet（小地域）、b.parquet（建物）、r.parquet（道路）、
+作るもの: p.parquet（筆）、sa.parquet（小地域）、b.parquet（建物）、r.parquet（道路）、re.parquet（道路縁）、
 sheet.parquet・sheet_fude.parquet（図郭と筆の対応）、anchors.json（地価公示の地番つきの地点）
 """
 import sys, os, io, json, zipfile, urllib.request, math
@@ -16,7 +16,7 @@ EXT = ['httpfs', 'ducklake', 'spatial']
 c = duckdb.connect(config={'extension_directory': '.duckdb_extensions'})
 for e in EXT: import_extension(e, con=c); c.load_extension(e)
 c.sql("SET geometry_always_xy = true")
-for alias, ds in [('g', 'geospatial'), ('o', 'overturemaps'), ('e', 'e_stat'), ('rl', 'reinfolib')]:
+for alias, ds in [('g', 'geospatial'), ('o', 'overturemaps'), ('e', 'e_stat'), ('rl', 'reinfolib'), ('gsi', 'gsi')]:
     c.sql(f"ATTACH 'ducklake:https://data.queria.io/{ds}/metadata.db' AS {alias} (READ_ONLY)")
 
 def done(f): return os.path.exists(f) and os.path.getsize(f) > 0
@@ -37,6 +37,13 @@ if not done('b.parquet'):
 if not done('r.parquet'):
     c.sql(f"""copy (select edge_id, class, is_bridge, is_tunnel, st_aswkb(geometry) g from o.transportation.road_edge
       where mesh1 in ({ms}) and st_xmin(geometry) between {x0} and {x1} and st_ymin(geometry) between {y0} and {y1}) to 'r.parquet'""")
+if not done('re.parquet'):
+    # 道路縁はズームレベル 16 のタイルごとに切ってある。範囲にかかるタイルの行を取る
+    N = 2 ** 16
+    tx = lambda lon: int((lon + 180) / 360 * N)
+    ty = lambda lat: int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * N)
+    c.sql(f"""copy (select code, st_aswkb(geometry) g from gsi.base_map.road_edge
+      where tile_x between {tx(x0)} and {tx(x1)} and tile_y between {ty(y1)} and {ty(y0)}) to 're.parquet'""")
 
 # 図郭: 元の XML の「図郭／筆参照」から取る（chizu.parcel には無い）
 NS = '{http://www.moj.go.jp/MINJI/tizuxml}'
@@ -80,7 +87,7 @@ if not done('anchors.json'):
         out.append([cc, loc, lng, lat])
     json.dump(out, open('anchors.json', 'w'), ensure_ascii=False)
 
-for f in ['p.parquet', 'b.parquet', 'r.parquet', 'sheet.parquet']:
+for f in ['p.parquet', 'b.parquet', 'r.parquet', 're.parquet', 'sheet.parquet']:
     print(f, c.sql(f"select count(*) from '{f}'").fetchall()[0][0])
 print('local parcels', c.sql("select count(*) from 'p.parquet' where crs = '任意座標系'").fetchall()[0][0])
 print('anchors', len(json.load(open('anchors.json'))))

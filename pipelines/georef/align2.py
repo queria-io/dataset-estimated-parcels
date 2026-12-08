@@ -6,7 +6,7 @@ from scipy.signal import fftconvolve
 from core import *
 
 def load_roads(c):
-    """位置合わせに使う道路の線（経緯度）。環境変数 ROADS=edge なら道路縁（re.parquet、roadedge.py が作る）、既定は Overture の道路中心線"""
+    """位置合わせに使う道路の線（経緯度）。環境変数 ROADS=edge なら国土地理院の道路縁（re.parquet、prepare.py が作る）、既定は Overture の道路中心線"""
     import os
     if os.environ.get('ROADS') == 'edge':
         return [proj(wkb.loads(bytes(g))) for (g,) in c.sql("select g from 're.parquet'").fetchall()]
