@@ -10,9 +10,7 @@ c = duckdb.connect()
 B = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"select g from 'b.parquet' where lg in {lgs}").fetchall()], dtype=object)
 R = [proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"select g from 'r.parquet' where class in {ROAD_CLASSES} and not coalesce(is_bridge,false) and not coalesce(is_tunnel,false)").fetchall()]
 RXY = road_points(R); BXY, BOWN = building_samples(B)
-towns = {}
-for name, g in c.sql(f"select area_name, g from 'sa.parquet' where key_code like '{city}%' and area_name is not null").fetchall():
-    towns.setdefault(name.replace('ヶ', 'ケ'), proj(wkb.loads(bytes(g))))
+towns = load_towns(c, city)
 jobs = []
 for (file,) in c.sql(f"select distinct file from 'p.parquet' where city_code='{city}' and lg is not null order by 1").fetchall():
     if files and file not in files: continue

@@ -8,9 +8,7 @@ from core import *
 from coarse2 import coarse2
 city = sys.argv[1]
 c = duckdb.connect()
-towns = {}
-for name, g in c.sql(f"select area_name, g from 'sa.parquet' where key_code like '{city}%' and area_name is not null").fetchall():
-    towns.setdefault(name.replace('ヶ', 'ケ'), proj(wkb.loads(bytes(g))))
+towns = load_towns(c, city)
 P = {}
 for (f,) in c.sql(f"select distinct file from 'p.parquet' where city_code='{city}' and lg is not null order by 1").fetchall():
     m = load_map(c, f)
