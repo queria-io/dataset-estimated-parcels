@@ -1,5 +1,5 @@
 """任意座標系の図面を、町丁目の境界と建物の外形に合わせて実座標へ置く。"""
-import re
+import functools, re
 import numpy as np, duckdb, shapely
 from shapely import wkb
 from shapely.ops import unary_union
@@ -97,6 +97,35 @@ def coarse(m, towns_real, low=0.6):
     else:
         return None, 0
     return p, len(uv)
+
+
+@functools.cache
+def isj_points():
+    """isj.parquet（prepare.py が作る）の点を、町字と地番の組ごとに平面直角座標で返す"""
+    return {(norm_town(name, ""), num): np.array(TO_XY.transform(lng, lat))
+            for name, num, lng, lat in duckdb.sql("select oaza_chome_name, block_number, lng, lat from 'isj.parquet'").fetchall()}
+
+
+def isj_init(m, min_pts=5):
+    """位置参照情報の地番（親番）の点に、親番ごとの筆の重心を最小二乗で合わせる。図郭 1 枚分の m を渡す。
+    合う点が min_pts 未満なら None。点は 1 つあたり数十 m ずれるので、外れた点を落として合わせ直す"""
+    pts = isj_points()
+    keys = {}
+    for i, (t, ch) in enumerate(zip(m["towns"], m["chiban"])):
+        n = re.match(r"\d+", ch or "")
+        if n and (t, n.group(0)) in pts:
+            keys.setdefault((t, n.group(0)), []).append(i)
+    if len(keys) < min_pts:
+        return None
+    uv = np.array([m["cen"][i].mean(0) for i in keys.values()]); xy = np.array([pts[k] for k in keys])
+    keep = np.ones(len(uv), bool)
+    for _ in range(3):
+        p = fit_similarity(uv[keep], xy[keep])
+        p[0] = 1.0  # 縮尺は図面のメートルを信じる
+        p[2:] += (xy[keep] - apply(p, uv[keep])).mean(0)
+        r = np.linalg.norm(apply(p, uv) - xy, axis=1)
+        keep = r < max(3 * np.median(r[keep]), 20)
+    return p if keep.sum() >= min_pts else None
 
 
 class Field:

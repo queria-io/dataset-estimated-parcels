@@ -20,7 +20,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 TILE = "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg"
-CREDIT = "Background: GSI Tiles (seamlessphoto)  Buildings: © OpenStreetMap contributors, Overture Maps Foundation"
+CREDIT = "Background: GSI Tiles (seamlessphoto)  Buildings: GSI Optimal Vector Tiles"
 
 
 def tile_xy(lon, lat, z):

@@ -6,7 +6,8 @@ description: |-
 
   出典：
   - 法務省「登記所備付地図データ」（https://www.moj.go.jp/MINJI/minji05_00494.html）を加工して作成
-  - © OpenStreetMap contributors, Overture Maps Foundation（https://overturemaps.org/、ODbL 1.0）の建物・道路を位置合わせに使用
+  - 国土地理院「国土地理院最適化ベクトルタイル」の建物・道路を位置合わせに使用
+  - 国土交通省「位置参照情報」の地番の点を位置合わせに使用
   - 政府統計の総合窓口（e-Stat）の小地域の境界を位置合わせに使用
   - 国土交通省 不動産情報ライブラリの地価公示・地価調査を位置合わせと評価に使用
 topics:
@@ -17,14 +18,17 @@ topics:
   - 土地
 language: ja
 licenses:
-  - ODbL-1.0
+  - CC-BY-4.0
 sources:
   - id: moj
     title: 法務省 登記所備付地図データ
     url: https://www.moj.go.jp/MINJI/minji05_00494.html
-  - id: overture
-    title: Overture Maps Foundation（建物・道路）
-    url: https://overturemaps.org/
+  - id: optimal_bvmap
+    title: 国土地理院最適化ベクトルタイル（建物・道路）
+    url: https://github.com/gsi-cyberjapan/optimal_bvmap
+  - id: isj
+    title: 国土交通省 位置参照情報（地番の点）
+    url: https://nlftp.mlit.go.jp/isj/
   - id: estat
     title: 政府統計の総合窓口（e-Stat）小地域の境界
     url: https://www.e-stat.go.jp/gis

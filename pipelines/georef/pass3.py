@@ -4,7 +4,7 @@ import sys, os, re, json, hashlib, pickle, numpy as np, duckdb, shapely
 from multiprocessing import Pool
 from shapely import wkb
 from core import *; import pass2 as P2
-city, chk, out = sys.argv[1], sys.argv[3], sys.argv[4]
+city, chk, out = sys.argv[1], sys.argv[2], sys.argv[3]
 c = duckdb.connect()
 K = '〇一二三四五六七八九'
 z2h = lambda s: s.translate(str.maketrans('０１２３４５６７８９', '0123456789'))

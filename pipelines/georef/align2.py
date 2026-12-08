@@ -5,7 +5,6 @@ from scipy import ndimage, optimize
 from scipy.signal import fftconvolve
 from core import *
 
-ROAD_CLASSES = ('residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'trunk', 'living_street')
 CAP = 3.0
 
 def road_points(lines, step=2.0):

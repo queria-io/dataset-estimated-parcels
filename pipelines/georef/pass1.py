@@ -2,13 +2,13 @@
 import sys, numpy as np, duckdb, shapely, pickle, time
 from multiprocessing import Pool
 from shapely import wkb
-from core import *; from align2 import SheetField, road_points, ROAD_CLASSES
+from core import *; from align2 import SheetField, road_points
 import align4, blocks
-city, lgs, out = sys.argv[1], sys.argv[2], sys.argv[3]
-files = [f for f in sys.argv[4].split(',') if f] if len(sys.argv) > 4 else None
+city, out = sys.argv[1], sys.argv[2]
+files = [f for f in sys.argv[3].split(',') if f] if len(sys.argv) > 3 else None
 c = duckdb.connect()
-B = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"select g from 'b.parquet' where lg in {lgs}").fetchall()], dtype=object)
-R = [proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"select g from 'r.parquet' where class in {ROAD_CLASSES} and not coalesce(is_bridge,false) and not coalesce(is_tunnel,false)").fetchall()]
+B = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql("select g from 'b.parquet'").fetchall()], dtype=object)
+R = [proj(wkb.loads(bytes(g))) for (g,) in c.sql("select g from 'r.parquet'").fetchall()]
 RXY = road_points(R); BXY, BOWN = building_samples(B)
 towns = load_towns(c, city)
 jobs = []
@@ -24,7 +24,9 @@ for (file,) in c.sql(f"select distinct file from 'p.parquet' where city_code='{c
         # 道・水路など（長狭物）は筆の地としない。すき間として扱う
         msk &= ~np.array([str(x).startswith(('道', '水', '長狭物', '無地番')) for x in m['chiban']])
         if msk.sum() >= 10:
-            jobs.append((file, sh, p0, m['ids'][msk], m['geoms'][msk]))
+            # 位置参照情報の地番の点が図郭に 5 つ以上あれば、その点に合わせた位置から始める
+            ps = isj_init({k: v[m['sheet'] == sh] for k, v in m.items()})
+            jobs.append((file, sh, p0 if ps is None else ps, m['ids'][msk], m['geoms'][msk]))
 
 def run(job):
     try:
@@ -60,7 +62,7 @@ if __name__ == '__main__':
     key = lambda j: os.path.join(d, hashlib.md5(j[1].encode()).hexdigest() + '.pkl')
     todo = [j for j in jobs if not os.path.exists(key(j))]
     print('todo', len(todo), flush=True)
-    with Pool(int(sys.argv[5]) if len(sys.argv) > 5 else 4) as pool:
+    with Pool(int(sys.argv[4]) if len(sys.argv) > 4 else 4) as pool:
         for r in pool.imap_unordered(run, todo, chunksize=1):
             pickle.dump(r, open(key((r['file'], r['sheet'])), 'wb'))
     res = [pickle.load(open(key(j), 'rb')) for j in jobs]

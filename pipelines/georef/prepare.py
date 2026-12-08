@@ -1,8 +1,9 @@
 """市区町村 1 つ分の材料を、作業ディレクトリ（カレントディレクトリ）に集める。
 
 使い方: python prepare.py <city_code 5 桁>
-作るもの: p.parquet（筆）、sa.parquet（小地域）、b.parquet（建物）、r.parquet（道路）、
-sheet.parquet・sheet_fude.parquet（図郭と筆の対応）、anchors.json（地価公示の地番つきの地点）
+作るもの: p.parquet（筆）、sa.parquet（小地域）、b.parquet（建物）、r.parquet（道路中心線）、
+isj.parquet（位置参照情報の地番の点）、sheet.parquet・sheet_fude.parquet（図郭と筆の対応）、
+anchors.json（地価公示の地番つきの地点）
 """
 import sys, os, io, json, zipfile, urllib.request, math
 import duckdb
@@ -16,7 +17,7 @@ EXT = ['httpfs', 'ducklake', 'spatial']
 c = duckdb.connect(config={'extension_directory': '.duckdb_extensions'})
 for e in EXT: import_extension(e, con=c); c.load_extension(e)
 c.sql("SET geometry_always_xy = true")
-for alias, ds in [('g', 'geospatial'), ('o', 'overturemaps'), ('e', 'e_stat'), ('rl', 'reinfolib')]:
+for alias, ds in [('g', 'geospatial'), ('gsi', 'gsi'), ('n', 'nlftp'), ('e', 'e_stat'), ('rl', 'reinfolib')]:
     c.sql(f"ATTACH 'ducklake:https://data.queria.io/{ds}/metadata.db' AS {alias} (READ_ONLY)")
 
 def done(f): return os.path.exists(f) and os.path.getsize(f) > 0
@@ -29,14 +30,21 @@ if not done('sa.parquet'):
     c.sql(f"copy (select key_code, city_code, area_name, st_aswkb(geometry) g from e.boundary.small_area where prefecture_code = '{pref}') to 'sa.parquet'")
 x0, y0, x1, y1 = c.sql(f"select min(st_xmin(st_geomfromwkb(g))), min(st_ymin(st_geomfromwkb(g))), max(st_xmax(st_geomfromwkb(g))), max(st_ymax(st_geomfromwkb(g))) from 'sa.parquet' where key_code like '{city}%'").fetchall()[0]
 x0, y0, x1, y1 = x0 - 0.02, y0 - 0.02, x1 + 0.02, y1 + 0.02  # 市境の外 2km ほども含める
-mesh1 = sorted({int(lat * 1.5) * 100 + int(lon - 100) for lat in (y0, y1, (y0 + y1) / 2) for lon in (x0, x1, (x0 + x1) / 2)})
-ms = ','.join(map(str, mesh1))
+# 国土地理院の建物と道路は、ズームレベル 16 のタイルごとに切ってある。範囲にかかるタイルの行を取る
+N = 2 ** 16
+tx = lambda lon: int((lon + 180) / 360 * N)
+ty = lambda lat: int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * N)
+tiles = f"tile_x between {tx(x0)} and {tx(x1)} and tile_y between {ty(y1)} and {ty(y0)}"
 if not done('b.parquet'):
-    c.sql(f"""copy (select building_id, source_dataset, local_government_code lg, st_aswkb(geometry) g from o.buildings.building
-      where mesh1 in ({ms}) and longitude between {x0} and {x1} and latitude between {y0} and {y1}) to 'b.parquet'""")
+    c.sql(f"copy (select st_aswkb(geometry) g from gsi.base_map.building where {tiles}) to 'b.parquet'")
 if not done('r.parquet'):
-    c.sql(f"""copy (select edge_id, class, is_bridge, is_tunnel, st_aswkb(geometry) g from o.transportation.road_edge
-      where mesh1 in ({ms}) and st_xmin(geometry) between {x0} and {x1} and st_ymin(geometry) between {y0} and {y1}) to 'r.parquet'""")
+    # 高架の道路と高速道路は、下の筆のすき間に重ならないので使わない
+    c.sql(f"""copy (select st_aswkb(geometry) g from gsi.base_map.road
+      where {tiles} and coalesce(level, 0) = 0 and road_class <> '高速自動車国道等') to 'r.parquet'""")
+# 位置参照情報の地番（親番）の点。図郭ごとの初めの位置に使う（core.isj_init）
+if not done('isj.parquet'):
+    c.sql(f"""copy (select oaza_chome_name, block_number, lng, lat from n.isj.block
+      where substr(lg_code, 1, 5) = '{city}' and not is_residential_address and is_representative) to 'isj.parquet'""")
 
 # 図郭: 元の XML の「図郭／筆参照」から取る（chizu.parcel には無い）
 NS = '{http://www.moj.go.jp/MINJI/tizuxml}'
@@ -80,7 +88,7 @@ if not done('anchors.json'):
         out.append([cc, loc, lng, lat])
     json.dump(out, open('anchors.json', 'w'), ensure_ascii=False)
 
-for f in ['p.parquet', 'b.parquet', 'r.parquet', 'sheet.parquet']:
+for f in ['p.parquet', 'b.parquet', 'r.parquet', 'isj.parquet', 'sheet.parquet']:
     print(f, c.sql(f"select count(*) from '{f}'").fetchall()[0][0])
 print('local parcels', c.sql("select count(*) from 'p.parquet' where crs = '任意座標系'").fetchall()[0][0])
 print('anchors', len(json.load(open('anchors.json'))))

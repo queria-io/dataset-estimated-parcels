@@ -4,7 +4,7 @@ import sys, os, hashlib, pickle, numpy as np, shapely
 from multiprocessing import Pool
 from core import *
 import pass2 as P2
-city, chk, out, init = sys.argv[1], sys.argv[3], sys.argv[4], sys.argv[5]
+city, chk, out, init = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 PF = {f: v[0] for f, v in pickle.load(open(init, 'rb')).items()}
 res = pickle.load(open(chk, 'rb'))['res']
 jobs = []
