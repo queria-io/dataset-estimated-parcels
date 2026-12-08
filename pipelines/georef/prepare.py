@@ -2,7 +2,7 @@
 
 使い方: python prepare.py <city_code 5 桁>
 作るもの: p.parquet（筆）、sa.parquet（小地域）、b.parquet（建物）、r.parquet（道路中心線）、
-isj.parquet（位置参照情報の地番の点）、sheet.parquet・sheet_fude.parquet（図郭と筆の対応）、
+isj.parquet（位置参照情報の地番の点）、f.parquet（農林水産省の筆ポリゴン）、sheet.parquet・sheet_fude.parquet（図郭と筆の対応）、
 anchors.json（地価公示の地番つきの地点）
 """
 import sys, os, io, json, zipfile, urllib.request, math
@@ -17,7 +17,7 @@ EXT = ['httpfs', 'ducklake', 'spatial']
 c = duckdb.connect(config={'extension_directory': '.duckdb_extensions'})
 for e in EXT: import_extension(e, con=c); c.load_extension(e)
 c.sql("SET geometry_always_xy = true")
-for alias, ds in [('g', 'geospatial'), ('gsi', 'gsi'), ('n', 'nlftp'), ('e', 'e_stat'), ('rl', 'reinfolib')]:
+for alias, ds in [('g', 'geospatial'), ('gsi', 'gsi'), ('n', 'nlftp'), ('e', 'e_stat'), ('rl', 'reinfolib'), ('mf', 'maff')]:
     c.sql(f"ATTACH 'ducklake:https://data.queria.io/{ds}/metadata.db' AS {alias} (READ_ONLY)")
 
 def done(f): return os.path.exists(f) and os.path.getsize(f) > 0
@@ -45,6 +45,11 @@ if not done('r.parquet'):
 if not done('isj.parquet'):
     c.sql(f"""copy (select oaza_chome_name, block_number, lng, lat from n.isj.block
       where substr(lg_code, 1, 5) = '{city}' and not is_residential_address and is_representative) to 'isj.parquet'""")
+
+# 農林水産省の筆ポリゴン（田畑の区画）。建物の少ない図郭を合わせるのに使う（passf.py）
+if not done('f.parquet'):
+    c.sql(f"""copy (select land_type, st_aswkb(geometry) g from mf.fude.field
+      where left(city_code, 2) = '{pref}' and lng between {x0} and {x1} and lat between {y0} and {y1}) to 'f.parquet'""")
 
 # 図郭: 元の XML の「図郭／筆参照」から取る（chizu.parcel には無い）
 NS = '{http://www.moj.go.jp/MINJI/tizuxml}'

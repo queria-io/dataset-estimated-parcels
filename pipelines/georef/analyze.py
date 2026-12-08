@@ -10,13 +10,15 @@ res = [r for r in pickle.load(open(pk, 'rb')) if r.get('ok')]
 BC = np.array([proj(wkb.loads(bytes(g))).centroid.coords[0] for (g,) in c.sql("select g from 'b.parquet'").fetchall()])
 geo = {(f, i): wkb.loads(bytes(g)) for f, i, g in c.sql(f"select file, fude_id, lg from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()}
 MINB = 25
+MINF = 25
 def nbuild(p, gs):
     hull = shapely.transform(shapely.convex_hull(shapely.union_all(list(gs))), lambda a: apply(p, a))
     return int(shapely.contains_xy(hull, BC[:, 0], BC[:, 1]).sum())
 for r in res:
     gs = [geo[(r['file'], i)] for i in r['ids']]
     r['nbuild'] = nbuild(r['p'], gs)
-    r['conf'] = r['margin'] >= TH and r['nbuild'] >= MINB
+    # 筆ポリゴンで合わせた図郭（passf.py）は、建物の代わりに区画の数で下限を見る
+    r['conf'] = r['margin'] >= TH and (r['nfield'] >= MINF if r.get('by') == 'field' else r['nbuild'] >= MINB)
     for b in r['blocks']:
         b['nbuild'] = nbuild(b['p'], [gs[k] for k in np.where(b['mask'])[0]])
         b['conf'] = b['margin'] >= TH_BLOCK and b['nbuild'] >= MINB
