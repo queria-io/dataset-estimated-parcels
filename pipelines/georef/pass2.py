@@ -2,12 +2,12 @@
 import sys, os, hashlib, pickle, numpy as np, duckdb, shapely, time
 from multiprocessing import Pool
 from shapely import wkb
-from core import *; from align2 import SheetField, road_points, ROAD_CLASSES
+from core import *; from align2 import SheetField, road_points
 import align4, blocks
-city, lgs, chk, out = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+city, chk, out = sys.argv[1], sys.argv[2], sys.argv[3]
 c = duckdb.connect()
-B = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"select g from 'b.parquet' where lg in {lgs}").fetchall()], dtype=object)
-R = [proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"select g from 'r.parquet' where class in {ROAD_CLASSES} and not coalesce(is_bridge,false) and not coalesce(is_tunnel,false)").fetchall()]
+B = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql("select g from 'b.parquet'").fetchall()], dtype=object)
+R = [proj(wkb.loads(bytes(g))) for (g,) in c.sql("select g from 'r.parquet'").fetchall()]
 RXY = road_points(R); BXY, BOWN = building_samples(B)
 res = pickle.load(open(chk, 'rb'))['res']
 geo = {(f, i): wkb.loads(bytes(g)) for f, i, g in c.sql(f"select file, fude_id, lg from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()}
