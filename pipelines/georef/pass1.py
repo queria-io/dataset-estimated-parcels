@@ -18,15 +18,16 @@ for (file,) in c.sql(f"select distinct file from 'p.parquet' where city_code='{c
     sf = dict(c.sql(f"select fude_id, sheet from 'sheet_fude.parquet' where file='{file}'").fetchall())
     m['sheet'] = np.array([sf.get(i, 'none') for i in m['ids']])
     p0, n = coarse(m, towns)
-    if p0 is None: continue
     for sh in np.unique(m['sheet']):
         msk = m['sheet'] == sh
         # 道・水路など（長狭物）は筆の地としない。すき間として扱う
         msk &= ~np.array([str(x).startswith(('道', '水', '長狭物', '無地番')) for x in m['chiban']])
         if msk.sum() >= 10:
             # 位置参照情報の地番の点が図郭に 5 つ以上あれば、その点に合わせた位置から始める
+            # 町丁目の境界で図面を置けなくても（大字の広い山あい）、この点で置ければ始める
             ps = isj_init({k: v[m['sheet'] == sh] for k, v in m.items()})
-            jobs.append((file, sh, p0 if ps is None else ps, m['ids'][msk], m['geoms'][msk]))
+            if ps is not None or p0 is not None:
+                jobs.append((file, sh, p0 if ps is None else ps, m['ids'][msk], m['geoms'][msk]))
 
 def run(job):
     try:
