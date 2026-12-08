@@ -14,3 +14,9 @@ models:
   estimated_parcels:
     +database: estimated_parcels
     +materialized: table
+    # raw は取得したファイルをそのまま読み、stg で型と列をそろえる。どちらも mart の SQL に展開し、テーブルは作らない
+    chizu:
+      raw:
+        +materialized: ephemeral
+      stg:
+        +materialized: ephemeral
