@@ -1,7 +1,7 @@
 """align2 の候補を、建物が 1 つの筆に収まる割合で選び直す。"""
 import numpy as np
 from scipy import ndimage, optimize
-from scipy.signal import fftconvolve
+from scipy import fft
 from core import fit_similarity, inverse, RES
 from align2 import transform_local, objective, CAP
 
@@ -16,12 +16,26 @@ def candidates(F, frame, rb, bb, cen, scales, thetas, step=1.0, maxt=100, k=12):
         ok = (ix >= 0) & (ix < W) & (iy >= 0) & (iy < H)
         im = np.zeros((H, W), 'float32'); np.add.at(im, (iy[ok], ix[ok]), 1)
         return im[::-1, ::-1]
+    # sd・dom の周波数は 1 度だけ求め、角度と縮尺ごとには道路と建物の像だけを変換する。
+    # 使うのは中心から maxt 以内のずれだけなので、そこが折り返さない最小の大きさで変換する
+    # (その範囲は scipy.signal.fftconvolve(a, b, mode='same') と同じ値。外は far で捨てる)
+    M = int(np.ceil(maxt / step)) + 1
+    def size(n):
+        o = (n - 1) // 2; lo, hi = o + n // 2 - M, o + n // 2 + M
+        return o, fft.next_fast_len(max(hi + 1, 2 * n - 1 - lo), real=True)
+    (oy, ny), (ox, nx) = size(H), size(W)
+    rows, cols = (oy + np.arange(H)) % ny, (ox + np.arange(W)) % nx
+    f_sd, f_dom = fft.rfft2(sd, (ny, nx)), fft.rfft2(dom, (ny, nx))
+    def conv(fa, fb):
+        return fft.irfft2(fa * fb, (ny, nx))[np.ix_(rows, cols)]
     cands = []
     for s in scales:
         for th in thetas:
-            ir = img(transform_local(rb, cen, s, th, 0, 0)); ib = img(transform_local(bb, cen, s, th, 0, 0))
-            num_r = fftconvolve(sd, ir, mode='same'); den_r = fftconvolve(dom, ir, mode='same')
-            num_b = fftconvolve(sd, ib, mode='same'); den_b = fftconvolve(dom, ib, mode='same')
+            f_r = fft.rfft2(img(transform_local(rb, cen, s, th, 0, 0)), (ny, nx))
+            f_b = fft.rfft2(img(transform_local(bb, cen, s, th, 0, 0)), (ny, nx))
+            # den は点の数なので整数に丸める (FFT の誤差で 30 の線をまたがないように)
+            num_r, den_r = conv(f_sd, f_r), np.rint(conv(f_dom, f_r))
+            num_b, den_b = conv(f_sd, f_b), np.rint(conv(f_dom, f_b))
             sc = -num_r / np.maximum(den_r, 30) + num_b / np.maximum(den_b, 30)
             sc[(den_r < 30) | (den_b < 30) | far] = -9
             # 局所最大を 3 つまで
@@ -82,13 +96,23 @@ class SPR:
         self.starts = np.r_[0, np.flatnonzero(np.diff(own)) + 1]
 
     def __call__(self, F, pts):
-        idx = F.idx(pts[self.order])
-        lab = ndimage.map_coordinates(F.lab, idx, order=0, cval=-1)
-        dom = ndimage.map_coordinates(F.dom, idx, order=0, cval=0)
-        lo = np.minimum.reduceat(lab, self.starts); hi = np.maximum.reduceat(lab, self.starts)
-        din = np.minimum.reduceat(dom, self.starts) > 0
-        good = (lo == hi) & (lo > 0)
-        return good[din].mean() if din.any() else 0.0
+        return self.many(F, pts, np.zeros((1, 2)))[0]
+
+    def many(self, F, pts, shifts):
+        """pts を shifts (m) の分ずつずらした割合を、まとめて数える。"""
+        iy, ix = F.idx(pts[self.order])
+        sy, sx = shifts[:, 1:2] / RES, shifts[:, 0:1] / RES
+        # 最も近い画素 (ndimage.map_coordinates の order=0 と同じ)。外は lab -1・dom 0
+        iy = np.floor(iy + sy + 0.5).astype(np.int64); ix = np.floor(ix + sx + 0.5).astype(np.int64)
+        H, W = F.lab.shape
+        ok = (iy >= 0) & (iy < H) & (ix >= 0) & (ix < W)
+        iy, ix = np.where(ok, iy, 0), np.where(ok, ix, 0)
+        lab = np.where(ok, F.lab[iy, ix], -1); dom = np.where(ok, F.dom[iy, ix], 0)
+        lo = np.minimum.reduceat(lab, self.starts, axis=1); hi = np.maximum.reduceat(lab, self.starts, axis=1)
+        din = np.minimum.reduceat(dom, self.starts, axis=1) > 0
+        good = (lo == hi) & (lo > 0) & din
+        n = din.sum(axis=1)
+        return np.where(n > 0, good.sum(axis=1) / np.maximum(n, 1), 0.0)
 
 
 def polish(F, rb, bb, own, cen, q, r_t=3.0, r_th=0.015, r_s=0.012):
@@ -96,13 +120,13 @@ def polish(F, rb, bb, own, cen, q, r_t=3.0, r_th=0.015, r_s=0.012):
     best = (spr(F, transform_local(bb, cen, *q)), q)
     for it in range(2):
         q = best[1]
+        d = np.linspace(-r_t, r_t, 7)
+        shifts = np.array([(dx, dy) for dx in q[2] + d for dy in q[3] + d])
         for s in q[0] + np.linspace(-r_s, r_s, 3):
             for th in q[1] + np.linspace(-r_th, r_th, 5):
-                base = transform_local(bb, cen, s, th, 0, 0)
-                for dx in q[2] + np.linspace(-r_t, r_t, 7):
-                    for dy in q[3] + np.linspace(-r_t, r_t, 7):
-                        v = spr(F, base + [dx, dy])
-                        if v > best[0]: best = (v, np.array([s, th, dx, dy]))
+                v = spr.many(F, transform_local(bb, cen, s, th, 0, 0), shifts)
+                k = int(np.argmax(v))
+                if v[k] > best[0]: best = (v[k], np.array([s, th, *shifts[k]]))
         r_t, r_th, r_s = r_t / 3, r_th / 3, r_s / 3
     return best
 
