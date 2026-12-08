@@ -5,6 +5,13 @@ from scipy import ndimage, optimize
 from scipy.signal import fftconvolve
 from core import *
 
+def load_roads(c):
+    """位置合わせに使う道路の線（経緯度）。環境変数 ROADS=edge なら道路縁（re.parquet、roadedge.py が作る）、既定は Overture の道路中心線"""
+    import os
+    if os.environ.get('ROADS') == 'edge':
+        return [proj(wkb.loads(bytes(g))) for (g,) in c.sql("select g from 're.parquet'").fetchall()]
+    return [proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"select g from 'r.parquet' where class in {ROAD_CLASSES} and not coalesce(is_bridge,false) and not coalesce(is_tunnel,false)").fetchall()]
+
 ROAD_CLASSES = ('residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'trunk', 'living_street')
 CAP = 3.0
 
