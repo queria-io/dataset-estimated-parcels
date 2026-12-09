@@ -35,7 +35,7 @@ jobs:
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" --notes "位置合わせの方法 v$(cat pipelines/georef/VERSION) の市区町村ごとの結果"
           have=$(gh release view "$tag" --json assets --jq '[.assets[].name]')
           if [ -n "$CITY" ]; then want="[\"$CITY\"]"; else want=$(yq -o=json '[.cities[].code]' cities.yml); fi
-          cities=$(jq -cn --argjson w "$want" --argjson h "$have" '[$w[] | select(($h | index(. + ".parquet")) | not)]')
+          cities=$(jq -cn --argjson w "$want" --argjson h "$have" '[$w[] | . as $city | select(($h | index($city + ".parquet")) == null)]')
           echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "cities=$cities" >> "$GITHUB_OUTPUT"
           echo "$tag: $cities"
 
