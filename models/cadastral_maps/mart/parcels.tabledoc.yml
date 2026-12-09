@@ -5,8 +5,8 @@ description: |-
 
   - 合わせた結果が確かな図郭・街区の筆（level が sheet・block）と、それより確かさの低い図郭の筆（level が estimate）を収録します。同じ市区町村の残りの筆は収録しません
   - 位置は推定で、登記の境界を示すものではありません。筆の形は公図のゆがみをそのまま持ちます
-  - file と fude_id で、moj.chizu.parcel の同じ筆と結べます
-primary_key: [file, fude_id]
+  - file と parcel_id で、moj.chizu.parcel の同じ筆と結べます
+primary_key: [file, parcel_id]
 sources: [moj, optimal_bvmap, isj, estat, abr, reinfolib]
 columns:
   - name: city_code
@@ -17,17 +17,17 @@ columns:
   - name: file
     title: 図面のファイル名
     description: 法務省の地図の XML ファイル名
-  - name: fude_id
+  - name: parcel_id
     title: 筆 ID
     description: 図面のファイルの中で筆を示す ID
   - name: sheet
     title: 図郭
     description: 筆が載る図郭（図面 1 枚）。ファイル名・地図番号・ファイルの中の順番をつないだもの
-  - name: oaza
+  - name: larger_section_town
     title: 大字
   - name: chome
     title: 丁目
-  - name: chiban
+  - name: land_number
     title: 地番
   - name: level
     title: 確かさの段
@@ -36,10 +36,10 @@ columns:
   - name: margin
     title: 確かさ
     description: 建物が 1 つの筆に収まる割合の、いちばん良い置き方と 5m 以上離れた次点の置き方の差。sheet と block は 0.2 以上、estimate は 0.1 以上
-  - name: lng
+  - name: longitude
     title: 経度
     description: 推定した形の内側に取った代表点
-  - name: lat
+  - name: latitude
     title: 緯度
     description: 推定した形の内側に取った代表点
   - name: geometry

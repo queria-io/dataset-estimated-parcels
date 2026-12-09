@@ -11,7 +11,7 @@ columns:
     title: 市区町村コード（5 桁）
     dimension: categorical
     annotations: { queria: { semantic: { role: entity, name: city } } }
-  - name: city_name
+  - name: city_and_county
     title: 市区町村名
   - name: method_version
     title: 求め方のバージョン
@@ -20,10 +20,10 @@ columns:
     title: 任意座標系の筆の数
   - name: confident_parcels
     title: 確信ありの筆の数
-    description: parcel の level が sheet か block の筆の数
+    description: parcels の level が sheet か block の筆の数
   - name: estimate_parcels
     title: 下の段の筆の数
-    description: parcel の level が estimate の筆の数
+    description: parcels の level が estimate の筆の数
   - name: share
     title: 確信ありの割合
     description: confident_parcels / local_parcels

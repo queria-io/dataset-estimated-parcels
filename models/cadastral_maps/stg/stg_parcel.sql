@@ -3,14 +3,14 @@
 select
     city_code,
     file,
-    fude_id,
+    fude_id as parcel_id,
     sheet,
-    oaza,
+    oaza as larger_section_town,
     chome,
-    chiban,
+    chiban as land_number,
     level,
     round(margin, 4) as margin,
-    lng,
-    lat,
+    lng as longitude,
+    lat as latitude,
     st_geomfromwkb(geometry) as geometry
 from {{ ref('raw_parcel') }}

@@ -1,6 +1,10 @@
 name: "estimated_parcels"
 version: "1.0.0"
 
+# Published table names drop the layer, schema and dataset (see shared/macros/generate_alias_name.sql)
+vars:
+  public_names: true
+
 profile: "estimated_parcels"
 
 model-paths: ["models"]
@@ -15,7 +19,7 @@ models:
     +database: estimated_parcels
     +materialized: table
     # raw は取得したファイルをそのまま読み、stg で型と列をそろえる。どちらも mart の SQL に展開し、テーブルは作らない
-    chizu:
+    cadastral_maps:
       raw:
         +materialized: ephemeral
       stg:
