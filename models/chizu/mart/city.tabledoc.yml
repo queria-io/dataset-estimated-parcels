@@ -10,7 +10,7 @@ columns:
   - name: city_code
     title: 市区町村コード（5 桁）
     dimension: categorical
-    annotations: { queria: { semantic: { role: entity, name: city } } }
+    entity: city
   - name: city_name
     title: 市区町村名
   - name: method_version
