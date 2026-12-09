@@ -41,5 +41,5 @@ sources:
 spatial_coverage: [JP]
 update_frequency: irregular
 schemas:
-  - name: chizu
+  - name: cadastral_maps
     title: 登記所備付地図の筆の推定位置
