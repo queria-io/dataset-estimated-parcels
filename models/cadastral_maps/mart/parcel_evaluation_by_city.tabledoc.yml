@@ -1,9 +1,16 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 市区町村ごとの評価
-description: |-
-  収録した市区町村ごとの、筆の数と評価の数字です。1 行が 1 市区町村です。
+title:
+  ja: 市区町村ごとの評価
+  en: Evaluation by city
+description:
+  ja: |-
+    収録した市区町村ごとの、筆の数と評価の数字です。1 行が 1 市区町村です。
 
-  - 地価公示・地価調査の地点は位置合わせの起点にも使うので、起点に使う前の数字（*_before_seed）も載せます
+    - 地価公示・地価調査の地点は位置合わせの起点にも使うので、起点に使う前の数字（*_before_seed）も載せます
+  en: |-
+    The number of parcels and the evaluation figures for each city in the dataset. Each row is one city.
+
+    - Land Price Publication and Prefectural Land Price Survey points are also used as starting points for alignment, so the figures from before they were used as starting points (*_before_seed) are included
 primary_key: [city_code]
 sources: [moj, reinfolib]
 columns:
@@ -31,12 +38,12 @@ columns:
     title: 重なりの割合
     description: 確信ありの筆のうち、別の図郭・街区の確信ありの筆と面積の 20% 以上重なる割合
   - name: anchors_hit_before_seed
-    title: 当たった地点の数（起点に使う前）
+    title: 地番が一致した地点の数（起点に使う前）
     description: 手順 1〜3 の結果で、確信ありの筆に地番が一致した地価公示・地価調査の地点の数
   - name: anchors_5m_before_seed
     title: 5m 以内の地点の数（起点に使う前）
   - name: anchors_hit
-    title: 当たった地点の数
+    title: 地番が一致した地点の数
     description: 確信ありの筆に地番が一致した地価公示・地価調査の地点の数
   - name: anchors_5m
     title: 5m 以内の地点の数

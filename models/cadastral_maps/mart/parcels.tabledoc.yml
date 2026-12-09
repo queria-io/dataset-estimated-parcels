@@ -1,11 +1,20 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 筆の推定位置
-description: |-
-  任意座標系の図面の筆を、建物の外形と道路に合わせて経緯度に置いたものです。1 行が 1 筆です。
+title:
+  ja: 筆の推定位置
+  en: Estimated parcel positions
+description:
+  ja: |-
+    任意座標系の図面の筆を、建物の外形と道路に合わせて経緯度に置いたものです。1 行が 1 筆です。
 
-  - 合わせた結果が確かな図郭・街区の筆（level が sheet・block）と、それより確かさの低い図郭の筆（level が estimate）を収録します。同じ市区町村の残りの筆は収録しません
-  - 位置は推定で、登記の境界を示すものではありません。筆の形は公図のゆがみをそのまま持ちます
-  - file と parcel_id で、moj.chizu.parcel の同じ筆と結べます
+    - 合わせた結果が確かな図郭・街区の筆（level が sheet・block）と、それより確かさの低い図郭の筆（level が estimate）を収録します。同じ市区町村の残りの筆は収録しません
+    - 位置は推定で、登記の境界を示すものではありません。筆の形は公図のゆがみをそのまま持ちます
+    - file と parcel_id で、moj.chizu.parcel の同じ筆と結合できます
+  en: |-
+    Parcels of drawings with an arbitrary coordinate system, placed in latitude and longitude by fitting them to building outlines and roads. Each row is one parcel.
+
+    - It contains parcels of sheets and blocks whose fit is reliable (level is sheet or block), and parcels of sheets with lower confidence (level is estimate). The remaining parcels of the same city are not included
+    - Positions are estimates and do not show registered boundaries. The parcel shapes keep the distortion of the original public maps
+    - A parcel can be joined with the same parcel in moj.chizu.parcel by file and parcel_id
 primary_key: [file, parcel_id]
 sources: [moj, optimal_bvmap, isj, estat, abr, reinfolib]
 columns:
@@ -22,7 +31,7 @@ columns:
     description: 図面のファイルの中で筆を示す ID
   - name: sheet
     title: 図郭
-    description: 筆が載る図郭（図面 1 枚）。ファイル名・地図番号・ファイルの中の順番をつないだもの
+    description: 筆が載る図郭（図面 1 枚）。ファイル名・地図番号・ファイルの中の順番を連結したもの
   - name: larger_section_town
     title: 大字
   - name: chome
