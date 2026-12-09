@@ -9,7 +9,7 @@ PF = {f: v[0] for f, v in pickle.load(open(init, 'rb')).items()}
 res = pickle.load(open(chk, 'rb'))['res']
 jobs = []
 for r in res:
-    if r['conf'] or any(b['conf'] for b in r['blocks']) or r['file'] not in PF: continue
+    if r['conf'] or r.get('estimate') or any(b['conf'] for b in r['blocks']) or r['file'] not in PF: continue
     gs = np.array([P2.geo[(r['file'], i)] for i in r['ids']], dtype=object)
     cu = np.array(shapely.union_all(list(gs)).centroid.coords[0])
     pf = PF[r['file']]

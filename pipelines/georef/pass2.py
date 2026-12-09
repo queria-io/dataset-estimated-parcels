@@ -22,7 +22,7 @@ for r in res:
             units.append((b and r['file'], np.array(shapely.union_all(list(gs[b['mask']])).centroid.coords[0]), b['p']))
 jobs = []
 for r in res:
-    if r['conf'] or any(b['conf'] for b in r['blocks']): continue
+    if r['conf'] or r.get('estimate') or any(b['conf'] for b in r['blocks']): continue
     gs = np.array([geo[(r['file'], i)] for i in r['ids']], dtype=object)
     cen = np.array(shapely.union_all(list(gs)).centroid.coords[0])
     near = sorted([u for u in units if u[0] == r['file']], key=lambda u: np.linalg.norm(u[1] - cen))[:1]

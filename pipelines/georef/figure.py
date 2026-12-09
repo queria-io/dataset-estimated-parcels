@@ -63,7 +63,7 @@ def outline(ax, geoms, color, lw):
                 ax.plot(a[:, 0], a[:, 1], color=color, lw=lw)
 
 
-def draw(parcels, buildings, bounds, z, title, out):
+def draw(parcels, est, buildings, bounds, z, title, out):
     lon0, lat0, lon1, lat1 = bounds
     img, ext = photo(lon0, lat0, lon1, lat1, z)
     fig, ax = plt.subplots(figsize=(10, 10))
@@ -71,7 +71,10 @@ def draw(parcels, buildings, bounds, z, title, out):
     box = shapely.box(*bounds)
     if buildings is not None:
         outline(ax, buildings[shapely.intersects(buildings, box)], "#38bdf8", 0.6)
-    outline(ax, parcels[shapely.intersects(parcels, box)], "#facc15", 1.0 if buildings is not None else 0.3)
+    lw = 1.0 if buildings is not None else 0.3
+    shown = shapely.intersects(parcels, box)
+    outline(ax, parcels[shown & ~est], "#facc15", lw)
+    outline(ax, parcels[shown & est], "#fb923c", lw)
     ax.set_xlim(lon0, lon1)
     ax.set_ylim(lat0, lat1)
     ax.set_aspect(1 / math.cos(math.radians((lat0 + lat1) / 2)))
@@ -88,22 +91,24 @@ def main():
     n = int(sys.argv[4]) if len(sys.argv) > 4 else 4
     os.makedirs(outdir, exist_ok=True)
     c = duckdb.connect()
-    rows = c.sql(f"select sheet, geometry from '{placed}'").fetchall()
-    sheets = np.array([s for s, _ in rows])
-    parcels = np.array([wkb.loads(bytes(g)) for _, g in rows], dtype=object)
+    rows = c.sql(f"select sheet, level, geometry from '{placed}'").fetchall()
+    sheets = np.array([s for s, _, _ in rows])
+    est = np.array([lv == "estimate" for _, lv, _ in rows], dtype=bool)
+    parcels = np.array([wkb.loads(bytes(g)) for _, _, g in rows], dtype=object)
     buildings = np.array([wkb.loads(bytes(g)) for (g,) in c.sql("select g from 'b.parquet'").fetchall()], dtype=object)
     b = shapely.total_bounds(parcels)
-    draw(parcels, None, (b[0] - 0.002, b[1] - 0.002, b[2] + 0.002, b[3] + 0.002), 15,
+    draw(parcels, est, None, (b[0] - 0.002, b[1] - 0.002, b[2] + 0.002, b[3] + 0.002), 15,
          f"{city}  {len(parcels):,} parcels", f"{outdir}/{city}-overview.png")
     # 収録する筆が 30 以上ある図郭から、乱数の種を固定して選ぶ
     names, counts = np.unique(sheets, return_counts=True)
     pool = sorted(names[counts >= 30])
     pick = np.random.default_rng(0).choice(len(pool), min(n, len(pool)), replace=False)
     for k, i in enumerate(sorted(pick), 1):
-        g = parcels[sheets == pool[i]]
+        m = sheets == pool[i]
+        g = parcels[m]
         b = shapely.total_bounds(g)
         d = 25 / 111000
-        draw(g, buildings, (b[0] - d * 1.2, b[1] - d, b[2] + d * 1.2, b[3] + d), 18,
+        draw(g, est[m], buildings, (b[0] - d * 1.2, b[1] - d, b[2] + d * 1.2, b[3] + d), 18,
              f"{city}  sheet {pool[i].split('#')[1]}  {len(g)} parcels", f"{outdir}/{city}-sheet-{k}.png")
 
 
