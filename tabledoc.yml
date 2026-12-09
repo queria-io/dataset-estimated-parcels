@@ -32,6 +32,9 @@ sources:
   - id: estat
     title: 政府統計の総合窓口（e-Stat）小地域の境界
     url: https://www.e-stat.go.jp/gis
+  - id: abr
+    title: デジタル庁 アドレス・ベース・レジストリ（町字の名前）
+    url: https://www.digital.go.jp/policies/base_registry_address
   - id: reinfolib
     title: 国土交通省 不動産情報ライブラリ（地価公示・地価調査）
     url: https://www.reinfolib.mlit.go.jp/

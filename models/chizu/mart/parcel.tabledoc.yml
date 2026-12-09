@@ -7,7 +7,7 @@ description: |-
   - 位置は推定で、登記の境界を示すものではありません。筆の形は公図のゆがみをそのまま持ちます
   - file と fude_id で、moj.chizu.parcel の同じ筆と結べます
 primary_key: [file, fude_id]
-sources: [moj, optimal_bvmap, isj, estat, reinfolib]
+sources: [moj, optimal_bvmap, isj, estat, abr, reinfolib]
 columns:
   - name: city_code
     title: 市区町村コード（5 桁）
