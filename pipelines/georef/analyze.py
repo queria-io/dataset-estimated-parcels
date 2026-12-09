@@ -5,28 +5,37 @@ from core import *
 pk, city, out = sys.argv[1], sys.argv[2], sys.argv[3]
 TH = 0.2
 TH_BLOCK = TH
+# 下の段（estimate）: 確信ありの条件は満たさないが、次点との差が TH_LOW 以上で、初めの置き方から MOVE m 未満しか動いていない図郭
+TH_LOW = 0.1
+MOVE = 30
+SCALE = (0.97, 1.06)  # 図面の縮尺がこの外に出た置き方は採らない
 c = duckdb.connect()
 res = [r for r in pickle.load(open(pk, 'rb')) if r.get('ok')]
 BC = np.array([proj(wkb.loads(bytes(g))).centroid.coords[0] for (g,) in c.sql("select g from 'b.parquet'").fetchall()])
 geo = {(f, i): wkb.loads(bytes(g)) for f, i, g in c.sql(f"select file, fude_id, lg from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()}
 MINB = 25
+scale_ok = lambda p: SCALE[0] <= p[0] <= SCALE[1]
 def nbuild(p, gs):
     hull = shapely.transform(shapely.convex_hull(shapely.union_all(list(gs))), lambda a: apply(p, a))
     return int(shapely.contains_xy(hull, BC[:, 0], BC[:, 1]).sum())
 for r in res:
     gs = [geo[(r['file'], i)] for i in r['ids']]
     r['nbuild'] = nbuild(r['p'], gs)
-    r['conf'] = r['margin'] >= TH and r['nbuild'] >= MINB
+    r['conf'] = r['margin'] >= TH and r['nbuild'] >= MINB and scale_ok(r['p'])
+    cu = np.array(shapely.union_all(gs).centroid.coords[0])[None]
+    r['move'] = float(np.linalg.norm(apply(r['p0'], cu) - apply(r['p'], cu))) if 'p0' in r else None
+    r['estimate'] = (not r['conf'] and r['margin'] >= TH_LOW and r['nbuild'] >= MINB and scale_ok(r['p'])
+                     and r['move'] is not None and r['move'] < MOVE)
     for b in r['blocks']:
         b['nbuild'] = nbuild(b['p'], [gs[k] for k in np.where(b['mask'])[0]])
-        b['conf'] = b['margin'] >= TH_BLOCK and b['nbuild'] >= MINB
+        b['conf'] = b['margin'] >= TH_BLOCK and b['nbuild'] >= MINB and scale_ok(b['p'])
 meta = {(f, i): (o, ch, cb, g) for f, i, o, ch, cb, g in c.sql(f"select file, fude_id, oaza, chome, chiban, lg from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()}
 total = c.sql(f"select count(*) from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()[0][0]
 rows, polys, blk = [], [], []
 for si, r in enumerate(res):
     level = np.array(['none'] * len(r['ids']), dtype=object); P = [None] * len(r['ids']); M = np.zeros(len(r['ids'])); bid = np.full(len(r['ids']), -1)
-    if r['conf']:
-        for k in range(len(r['ids'])): level[k], P[k], M[k], bid[k] = 'sheet', r['p'], r['margin'], si * 1000
+    if r['conf'] or r['estimate']:
+        for k in range(len(r['ids'])): level[k], P[k], M[k], bid[k] = 'sheet' if r['conf'] else 'estimate', r['p'], r['margin'], si * 1000
     for bi, b in enumerate(r['blocks']):
         if b['conf']:
             for k in np.where(b['mask'])[0]: level[k], P[k], M[k], bid[k] = 'block', b['p'], b['margin'], si * 1000 + bi + 1
@@ -38,13 +47,13 @@ for si, r in enumerate(res):
             gx = shapely.transform(g, lambda a: apply(P[k], a))
             pt = gx.representative_point(); lon, lat = TO_LL.transform(pt.x, pt.y)
             row.update(lng=lon, lat=lat, geometry=shapely.to_wkb(shapely.transform(gx, lambda a: np.column_stack(TO_LL.transform(a[:, 0], a[:, 1])))))
-            polys.append(gx); blk.append(bid[k])
+            if level[k] != 'estimate': polys.append(gx); blk.append(bid[k])
         rows.append(row)
 pq.write_table(pa.Table.from_pylist(rows), out)
 lv = {}
 for r in rows: lv[r['level']] = lv.get(r['level'], 0) + 1
 print('parcels in sheets', len(rows), 'of', total, lv, 'confident share %.1f%%' % (100 * (lv.get('block', 0) + lv.get('sheet', 0)) / total))
-# 食い違い: 別の図郭・街区の確信ありの筆と 1m より深く重なる割合
+# 食い違い（確信ありの筆だけで測る）: 別の図郭・街区の確信ありの筆と 1m より深く重なる割合
 polys = np.array(polys, dtype=object); blk = np.array(blk)
 inner = shapely.buffer(polys, -1.0)
 tree = shapely.STRtree(polys)

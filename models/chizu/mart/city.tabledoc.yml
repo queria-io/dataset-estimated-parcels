@@ -19,21 +19,25 @@ columns:
   - name: local_parcels
     title: 任意座標系の筆の数
   - name: confident_parcels
-    title: 収録した筆の数
+    title: 確信ありの筆の数
+    description: parcel の level が sheet か block の筆の数
+  - name: estimate_parcels
+    title: 下の段の筆の数
+    description: parcel の level が estimate の筆の数
   - name: share
-    title: 収録した割合
+    title: 確信ありの割合
     description: confident_parcels / local_parcels
   - name: overlap
     title: 重なりの割合
-    description: 収録した筆のうち、別の図郭・街区の収録した筆と面積の 20% 以上重なる割合
+    description: 確信ありの筆のうち、別の図郭・街区の確信ありの筆と面積の 20% 以上重なる割合
   - name: anchors_hit_before_seed
     title: 当たった地点の数（起点に使う前）
-    description: 手順 1〜3 の結果で、収録した筆に地番が一致した地価公示・地価調査の地点の数
+    description: 手順 1〜3 の結果で、確信ありの筆に地番が一致した地価公示・地価調査の地点の数
   - name: anchors_5m_before_seed
     title: 5m 以内の地点の数（起点に使う前）
   - name: anchors_hit
     title: 当たった地点の数
-    description: 収録した筆に地番が一致した地価公示・地価調査の地点の数
+    description: 確信ありの筆に地番が一致した地価公示・地価調査の地点の数
   - name: anchors_5m
     title: 5m 以内の地点の数
     description: そのうち、地点が筆の中か筆から 5m 以内にある数
