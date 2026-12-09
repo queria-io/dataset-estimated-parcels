@@ -31,7 +31,9 @@ if not done('town.parquet'):
     c.sql(f"""copy (select t.oaza_cho::varchar oaza, t.chome::varchar chome, t.koaza::varchar koaza, s.shape_method::varchar shape_method,
         st_aswkb(s.geometry) g
       from j.main.town_shape s
-      join (select distinct lg_code, machiaza_id, oaza_cho, chome, koaza from a.main.mart_town) t using (lg_code, machiaza_id)
+      join (select distinct local_government_code as lg_code, street_address_id as machiaza_id,
+          larger_section_town as oaza_cho, chome, small_administrative_unit as koaza
+          from a.addresses.towns) t using (lg_code, machiaza_id)
       where substr(s.lg_code, 1, 5) = '{city}') to 'town.parquet'""")
 if not done('sa.parquet'):
     c.sql(f"copy (select key_code, city_code, area_name, st_aswkb(geometry) g from e.boundary.small_area where prefecture_code = '{pref}') to 'sa.parquet'")
