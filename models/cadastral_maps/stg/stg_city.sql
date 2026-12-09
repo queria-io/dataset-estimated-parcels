@@ -2,7 +2,7 @@
 
 select
     city_code,
-    city_name,
+    city_name as city_and_county,
     method_version,
     p4.local_parcels::bigint as local_parcels,
     p4.confident::bigint as confident_parcels,
