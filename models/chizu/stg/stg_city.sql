@@ -6,6 +6,7 @@ select
     method_version,
     p4.local_parcels::bigint as local_parcels,
     p4.confident::bigint as confident_parcels,
+    p4.estimate::bigint as estimate_parcels,
     p4.share::double as share,
     p4.overlap::double as overlap,
     p2.anchors_hit::integer as anchors_hit_before_seed,

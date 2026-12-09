@@ -3,11 +3,11 @@ title: 筆の推定位置
 description: |-
   任意座標系の図面の筆を、建物の外形と道路に合わせて経緯度に置いたものです。1 行が 1 筆です。
 
-  - 合わせた結果が確かな図郭・街区の筆だけを収録します。同じ市区町村の残りの筆は収録しません
+  - 合わせた結果が確かな図郭・街区の筆（level が sheet・block）と、それより確かさの低い図郭の筆（level が estimate）を収録します。同じ市区町村の残りの筆は収録しません
   - 位置は推定で、登記の境界を示すものではありません。筆の形は公図のゆがみをそのまま持ちます
   - file と fude_id で、moj.chizu.parcel の同じ筆と結べます
 primary_key: [file, fude_id]
-sources: [moj, optimal_bvmap, isj, estat, reinfolib]
+sources: [moj, optimal_bvmap, isj, estat, abr, reinfolib]
 columns:
   - name: city_code
     title: 市区町村コード（5 桁）
@@ -30,12 +30,12 @@ columns:
   - name: chiban
     title: 地番
   - name: level
-    title: 合わせた単位
-    description: sheet は図郭ごと、block は街区ごとに合わせた
+    title: 確かさの段
+    description: sheet は図郭ごと、block は街区ごとに合わせ、確信の条件を満たした筆。estimate は確信の条件を満たさないが、下の段の条件を満たした図郭の筆。条件は README の「確かさの決め方」
     dimension: categorical
   - name: margin
     title: 確かさ
-    description: 建物が 1 つの筆に収まる割合の、いちばん良い置き方と 5m 以上離れた次点の置き方の差。0.2 以上だけを収録する
+    description: 建物が 1 つの筆に収まる割合の、いちばん良い置き方と 5m 以上離れた次点の置き方の差。sheet と block は 0.2 以上、estimate は 0.1 以上
   - name: lng
     title: 経度
     description: 推定した形の内側に取った代表点

@@ -1,7 +1,7 @@
 """市区町村 1 つ分の材料を、作業ディレクトリ（カレントディレクトリ）に集める。
 
 使い方: python prepare.py <city_code 5 桁>
-作るもの: p.parquet（筆）、sa.parquet（小地域）、b.parquet（建物）、r.parquet（道路中心線）、
+作るもの: p.parquet（筆）、town.parquet（町字の形）、sa.parquet（小地域）、b.parquet（建物）、r.parquet（道路中心線）、
 isj.parquet（位置参照情報の地番の点）、sheet.parquet・sheet_fude.parquet（図郭と筆の対応）、
 anchors.json（地価公示の地番つきの地点）
 """
@@ -17,7 +17,8 @@ EXT = ['httpfs', 'ducklake', 'spatial']
 c = duckdb.connect(config={'extension_directory': '.duckdb_extensions'})
 for e in EXT: import_extension(e, con=c); c.load_extension(e)
 c.sql("SET geometry_always_xy = true")
-for alias, ds in [('g', 'geospatial'), ('gsi', 'gsi'), ('n', 'nlftp'), ('e', 'e_stat'), ('rl', 'reinfolib')]:
+for alias, ds in [('g', 'geospatial'), ('gsi', 'gsi'), ('n', 'nlftp'), ('e', 'e_stat'), ('rl', 'reinfolib'),
+                  ('j', 'japan_address_code'), ('a', 'address_br')]:
     c.sql(f"ATTACH 'ducklake:https://data.queria.io/{ds}/metadata.db' AS {alias} (READ_ONLY)")
 
 def done(f): return os.path.exists(f) and os.path.getsize(f) > 0
@@ -26,6 +27,12 @@ if not done('p.parquet'):
     c.sql(f"""copy (select * exclude(geometry, local_geometry), st_aswkb(geometry) g, st_aswkb(local_geometry) lg
       from g.chizu.parcel where city_code = '{city}') to 'p.parquet'""")
 pref = city[:2]
+if not done('town.parquet'):
+    c.sql(f"""copy (select t.oaza_cho::varchar oaza, t.chome::varchar chome, t.koaza::varchar koaza, s.shape_method::varchar shape_method,
+        st_aswkb(s.geometry) g
+      from j.main.town_shape s
+      join (select distinct lg_code, machiaza_id, oaza_cho, chome, koaza from a.main.mart_town) t using (lg_code, machiaza_id)
+      where substr(s.lg_code, 1, 5) = '{city}') to 'town.parquet'""")
 if not done('sa.parquet'):
     c.sql(f"copy (select key_code, city_code, area_name, st_aswkb(geometry) g from e.boundary.small_area where prefecture_code = '{pref}') to 'sa.parquet'")
 x0, y0, x1, y1 = c.sql(f"select min(st_xmin(st_geomfromwkb(g))), min(st_ymin(st_geomfromwkb(g))), max(st_xmax(st_geomfromwkb(g))), max(st_ymax(st_geomfromwkb(g))) from 'sa.parquet' where key_code like '{city}%'").fetchall()[0]

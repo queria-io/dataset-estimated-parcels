@@ -19,11 +19,15 @@ def norm_town(oaza, chome):
 
 
 def load_towns(c, city):
-    """町丁目（e-Stat の小地域）の境界を名前ごとにまとめる。同じ名前で複数に分かれた小地域は 1 つにつなぐ"""
+    """町字の形を、登記と同じ大字・丁目の名前ごとにまとめる。字に分かれた町字は大字・丁目の形につなぐ。
+    町字の形に無い名前だけ、町丁目（e-Stat の小地域）の境界を使う"""
     parts = {}
+    for oaza, chome, g in c.sql("select oaza, chome, g from 'town.parquet' where shape_method <> 'parent_oaza'").fetchall():
+        parts.setdefault(norm_town(oaza, chome), []).append(shapely.make_valid(proj(wkb.loads(bytes(g)))))
+    sa = {}
     for name, g in c.sql(f"select area_name, g from 'sa.parquet' where key_code like '{city}%' and area_name is not null").fetchall():
-        parts.setdefault(norm_town(name, ""), []).append(proj(wkb.loads(bytes(g))))
-    return {k: unary_union(v) for k, v in parts.items()}
+        sa.setdefault(norm_town(name, ""), []).append(proj(wkb.loads(bytes(g))))
+    return {k: unary_union(v) for k, v in {**sa, **parts}.items()}
 
 
 def proj(geom):

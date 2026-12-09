@@ -25,7 +25,7 @@ res = pickle.load(open(chk, 'rb'))['res']
 geo = P2.geo if P2.city == city else None
 jobs = []
 for r in res:
-    if r['conf'] or any(b['conf'] for b in r['blocks']): continue
+    if r['conf'] or r.get('estimate') or any(b['conf'] for b in r['blocks']): continue
     hits = [(i, key2id[(r['file'], i)]) for i in r['ids'] if (r['file'], i) in key2id]
     if not hits: continue
     gs = np.array([geo.get((r['file'], i), shapely.Point(0,0)) for i in r['ids']], dtype=object)

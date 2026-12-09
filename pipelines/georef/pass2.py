@@ -22,7 +22,7 @@ for r in res:
             units.append((b and r['file'], np.array(shapely.union_all(list(gs[b['mask']])).centroid.coords[0]), b['p']))
 jobs = []
 for r in res:
-    if r['conf'] or any(b['conf'] for b in r['blocks']): continue
+    if r['conf'] or r.get('estimate') or any(b['conf'] for b in r['blocks']): continue
     gs = np.array([geo[(r['file'], i)] for i in r['ids']], dtype=object)
     cen = np.array(shapely.union_all(list(gs)).centroid.coords[0])
     near = sorted([u for u in units if u[0] == r['file']], key=lambda u: np.linalg.norm(u[1] - cen))[:1]
@@ -42,6 +42,7 @@ def run(job):
             if bs.sum() < 50 or rs.sum() < 30: continue
             bm = np.isin(BOWN, np.unique(BOWN[bs])); _, own = np.unique(BOWN[bm], return_inverse=True)
             r = align4.align_sheet(F, dom, RXY[rs], BXY[bm], own, p0, uv, maxt=int(os.environ.get("MAXT", 60)))
+            r['p0'] = p0
             r['blocks'] = blocks.align_blocks(geoms, r['p'], RXY, BXY, BOWN)
             score = max([r['margin']] + [b['margin'] for b in r['blocks']])
             if best is None or score > best[0]: best = (score, r)
