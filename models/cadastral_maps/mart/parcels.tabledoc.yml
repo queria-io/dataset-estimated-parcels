@@ -22,7 +22,7 @@ columns:
     title: 市区町村コード（5 桁）
     description: 法務省の地図の市区町村コード（検査数字なし）。政令市は区
     dimension: categorical
-    annotations: { queria: { semantic: { role: entity, name: city } } }
+    entity: city
   - name: file
     title: 図面のファイル名
     description: 法務省の地図の XML ファイル名
