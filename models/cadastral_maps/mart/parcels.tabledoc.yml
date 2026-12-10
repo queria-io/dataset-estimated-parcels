@@ -1,0 +1,56 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title:
+  ja: 筆の推定位置
+  en: Estimated parcel positions
+description:
+  ja: |-
+    任意座標系の図面の筆を、建物の外形と道路に合わせて経緯度に置いたものです。1 行が 1 筆です。
+
+    - 合わせた結果が確かな図郭・街区の筆（level が sheet・block）と、それより確かさの低い図郭の筆（level が estimate）を収録します。同じ市区町村の残りの筆は収録しません
+    - 位置は推定で、登記の境界を示すものではありません。筆の形は公図のゆがみをそのまま持ちます
+    - file と parcel_id で、moj.chizu.parcel の同じ筆と結合できます
+  en: |-
+    Parcels of drawings with an arbitrary coordinate system, placed in latitude and longitude by fitting them to building outlines and roads. Each row is one parcel.
+
+    - It contains parcels of sheets and blocks whose fit is reliable (level is sheet or block), and parcels of sheets with lower confidence (level is estimate). The remaining parcels of the same city are not included
+    - Positions are estimates and do not show registered boundaries. The parcel shapes keep the distortion of the original public maps
+    - A parcel can be joined with the same parcel in moj.chizu.parcel by file and parcel_id
+primary_key: [file, parcel_id]
+sources: [moj, optimal_bvmap, isj, estat, abr, reinfolib]
+columns:
+  - name: city_code
+    title: 市区町村コード（5 桁）
+    description: 法務省の地図の市区町村コード（検査数字なし）。政令市は区
+    dimension: categorical
+    entity: city
+  - name: file
+    title: 図面のファイル名
+    description: 法務省の地図の XML ファイル名
+  - name: parcel_id
+    title: 筆 ID
+    description: 図面のファイルの中で筆を示す ID
+  - name: sheet
+    title: 図郭
+    description: 筆が載る図郭（図面 1 枚）。ファイル名・地図番号・ファイルの中の順番を連結したもの
+  - name: larger_section_town
+    title: 大字
+  - name: chome
+    title: 丁目
+  - name: land_number
+    title: 地番
+  - name: level
+    title: 確かさの段
+    description: sheet は図郭ごと、block は街区ごとに合わせ、確信の条件を満たした筆。estimate は確信の条件を満たさないが、下の段の条件を満たした図郭の筆。条件は README の「確かさの決め方」
+    dimension: categorical
+  - name: margin
+    title: 確かさ
+    description: 建物が 1 つの筆に収まる割合の、いちばん良い置き方と 5m 以上離れた次点の置き方の差。sheet と block は 0.2 以上、estimate は 0.1 以上
+  - name: longitude
+    title: 経度
+    description: 推定した形の内側に取った代表点
+  - name: latitude
+    title: 緯度
+    description: 推定した形の内側に取った代表点
+  - name: geometry
+    title: 形
+    description: 推定した筆の形（経緯度、JGD2011）

@@ -1,15 +1,27 @@
 $schema: https://tabledoc.queria.io/schemas/dataset/v1.json
 name: estimated_parcels
-title: 登記所備付地図の筆の推定位置
-description: |-
-  法務省の登記所備付地図のうち、任意座標系の図面（主に公図）の筆を、建物の外形と道路に合わせて経緯度に置いたデータセットです。合わせた結果が確かな筆だけを収録します。位置は推定で、登記の境界を示すものではありません。
+title:
+  ja: 登記所備付地図の筆の推定位置
+  en: Estimated positions of parcels in cadastral maps
+description:
+  ja: |-
+    法務省の登記所備付地図のうち、任意座標系の図面（主に公図）の筆を、建物の外形と道路に合わせて経緯度に置いたデータセットです。合わせた結果が確かな筆だけを収録します。位置は推定で、登記の境界を示すものではありません。
 
-  出典：
-  - 法務省「登記所備付地図データ」（https://www.moj.go.jp/MINJI/minji05_00494.html）を加工して作成
-  - 国土地理院「国土地理院最適化ベクトルタイル」の建物・道路を位置合わせに使用
-  - 国土交通省「位置参照情報」の地番の点を位置合わせに使用
-  - 政府統計の総合窓口（e-Stat）の小地域の境界を位置合わせに使用
-  - 国土交通省 不動産情報ライブラリの地価公示・地価調査を位置合わせと評価に使用
+    出典：
+    - 法務省「登記所備付地図データ」（https://www.moj.go.jp/MINJI/minji05_00494.html）を加工して作成
+    - 国土地理院「国土地理院最適化ベクトルタイル」の建物・道路を位置合わせに使用
+    - 国土交通省「位置参照情報」の地番の点を位置合わせに使用
+    - 政府統計の総合窓口（e-Stat）の小地域の境界を位置合わせに使用
+    - 国土交通省 不動産情報ライブラリの地価公示・地価調査を位置合わせと評価に使用
+  en: |-
+    Among the cadastral maps kept at registry offices by the Ministry of Justice, parcels in drawings with an arbitrary coordinate system (mainly public maps, or kozu) are placed in latitude and longitude by fitting them to building outlines and roads. The dataset contains only parcels whose fit is reliable. The positions are estimates and do not show registered boundaries.
+
+    Source:
+    - Compiled from "Registry Office Map Data" (Ministry of Justice) (https://www.moj.go.jp/MINJI/minji05_00494.html)
+    - Buildings and roads from "GSI Optimal Vector Tiles" (Geospatial Information Authority of Japan) are used for alignment
+    - Lot number points from "Location Reference Information" (Ministry of Land, Infrastructure, Transport and Tourism) are used for alignment
+    - Small area boundaries from the Portal Site of Official Statistics of Japan (e-Stat) are used for alignment
+    - Land price data (Land Price Publication and Prefectural Land Price Survey) from the Real Estate Information Library of the Ministry of Land, Infrastructure, Transport and Tourism are used for alignment and evaluation
 topics:
   - 公図
   - 地番
@@ -41,5 +53,5 @@ sources:
 spatial_coverage: [JP]
 update_frequency: irregular
 schemas:
-  - name: chizu
+  - name: cadastral_maps
     title: 登記所備付地図の筆の推定位置

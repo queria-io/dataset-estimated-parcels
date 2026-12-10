@@ -8,18 +8,18 @@
 
 | テーブル | 内容 |
 | --- | --- |
-| `chizu.parcel` | 1 行が 1 筆。元の図面の筆を示すキー（`file`・`fude_id`）、大字・丁目・地番、推定した形と代表点、確かさの段（`level`）と `margin` |
-| `chizu.city` | 1 行が 1 市区町村。任意座標系の筆の数、段ごとの筆の数、評価の数字 |
+| `cadastral_maps.parcels` | 1 行が 1 筆。元の図面の筆を示すキー（`file`・`parcel_id`）、大字・丁目・地番（`larger_section_town`・`chome`・`land_number`）、推定した形と代表点、確かさの段（`level`）と `margin` |
+| `cadastral_maps.parcel_evaluation_by_city` | 1 行が 1 市区町村。任意座標系の筆の数、段ごとの筆の数、評価の数字 |
 
-`file` と `fude_id` は、法務省の地図のデータセット（`moj.chizu.parcel`）の同じ列と同じ値です。
+`file` と `parcel_id` は、法務省の地図のデータセット（`moj.chizu.parcel`）の同じ列と同じ値です。
 
 ## 使い方
 
 国立市で収録した筆の数と割合:
 
 ```sql
-SELECT city_name, local_parcels, confident_parcels, share, anchors_hit, anchors_5m
-FROM estimated_parcels.chizu.city
+SELECT city_and_county, local_parcels, confident_parcels, share, anchors_hit, anchors_5m
+FROM estimated_parcels.cadastral_maps.parcel_evaluation_by_city
 WHERE city_code = '13215';
 ```
 
@@ -53,7 +53,7 @@ WHERE city_code = '13215';
 - 確信ありの筆（`sheet`・`block`）どうしが面積の 20% 以上重なる割合が 2% 以下
 - 確信ありの筆に当たった地価公示・地価調査の地点が 5 つ以上あるときは、その 95% 以上が筆から 5m 以内
 
-地価公示の地点は手順 4 の起点にも使うので、起点に使う前（手順 1〜3）の数字も `chizu.city` に載せています。
+地価公示の地点は手順 4 の起点にも使うので、起点に使う前（手順 1〜3）の数字も `cadastral_maps.parcel_evaluation_by_city` に載せています。
 
 国立市は自治体が地番図を公開しているので、それと比べて確かめました。収録した筆の代表点の 96.4% が、地番図の同じ地番の筆から 5m 以内でした（誤差の中央値 1.55m）。
 

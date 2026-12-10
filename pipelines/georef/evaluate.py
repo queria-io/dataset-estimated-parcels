@@ -23,7 +23,7 @@ for cc, loc, lng, lat in json.load(open('anchors.json')):
     m = re.match(r'(.+?)([０-９]+|[一二三四五六七八九])丁目([０-９]+)番([０-９]+)', loc) or re.match(r'(.+?)()([０-９]+)番([０-９]+)', loc)
     if not m: continue
     o, ch, b, g = m.groups()
-    ch = str(K.index(ch)) if ch in K else z2h(ch)
+    ch = str(K.index(ch)) if ch and ch in K else z2h(ch)
     rows.append((re.sub(r'^大字', '', o).replace('ヶ', 'ケ'), ch, f'{int(z2h(b))}-{int(z2h(g))}', lng, lat))
 c.execute("create table a(oaza varchar, ch varchar, chiban varchar, lng double, lat double)")
 if rows: c.executemany("insert into a values (?,?,?,?,?)", sorted(set(rows)))
