@@ -7,3 +7,5 @@ cities:
     name: 国立市
   - code: "13219"
     name: 狛江市
+  - code: "21207"
+    name: 美濃市
