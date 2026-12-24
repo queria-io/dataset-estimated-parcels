@@ -83,7 +83,7 @@ $G report 23203 --sheets 40
 
 | 項目 | 意味 |
 | --- | --- |
-| `confident`・`estimate` | 段ごとに、地番図と比べた筆の数（`checked`）、代表点の誤差の中央値、5m 以内の割合、30m 超の割合 |
+| `confident`・`estimate` | 段ごとに、地番図と比べた筆の数（`checked`）、中心の誤差の中央値、1m 以内・5m 以内の割合、30m 超の割合 |
 | `sheets_checked` | 地番図と比べられる筆が 5 つ以上ある図郭の数 |
 | `start_within_100m` | そのうち、初めの置き方が正しい位置から 100m 以内の図郭 |
 | `top1_by_reason` | 理由ごとの図郭の数と、採否に関係なく 1 位の置き方が正しい（誤差の中央値が 5m 以内）図郭の数 |
@@ -97,6 +97,21 @@ $G run 23203
 ```
 
 `gate.ok` が `true` なら、`cities.yml` に市区町村コードと名前を足す PR を出します。PR の本文に `report` の `share`・`overlap`・`anchors_hit`・`anchors_5m`・`truth` を書きます。公開は、マージのあとに `scripts/georef.sh` が行います。
+
+### 大きい市区町村を分けて回す
+
+どの周も図面（XML ファイル）ごとに独立しているので、図面で n 個に分けて別々の機械で計算できます。まとめた結果は、分けずに回したときと同じになります。
+
+```bash
+$G run 23203 --shard 1/3 --out parts     # 3 個に分けた 1 番目。周ごとの結果を parts/ に置く
+$G run 23203 --shard 2/3 --out parts
+$G run 23203 --shard 3/3 --out parts
+$G merge 23203 --parts parts --out out   # まとめて report を出し、公開する形のファイルを out/ に書く
+```
+
+GitHub Actions の Georef はこの形で動きます。`city` に市区町村コードを空白区切りで渡すと、`targets.csv` の任意座標系の筆の数から分ける数を決め（1 個あたり筆 6 万ほど）、分けた計算、市区町村ごとのまとめの順に進めます。評価の数字（`<city_code>.json`）はいつもリリースに置き、筆と図は公開の基準を満たした市区町村だけ置きます。`city` に `all` を渡すと、`targets.csv` のうち評価の数字がまだ無い市区町村を、筆の多い順に回します。1 回の実行で回すのは分けた数の合計が 250 までで、もう一度動かすと続きから進みます。`city` を渡したときは、データセットを作り直しません。
+
+`targets.csv` は、位置合わせの候補の市区町村と、任意座標系の筆の数です。
 
 ## 方法を変えて確かめる
 
@@ -154,7 +169,7 @@ $G compare /tmp/before /tmp/after
 | スクリプト | 役割 |
 | --- | --- |
 | `georef.py` | 上のコマンド |
-| `run.sh` | `georef.py run` を呼び、公開する形の Parquet・評価の JSON・図を出力ディレクトリに書く。`scripts/georef.sh` と GitHub Actions が使う |
+| `run.sh` | `georef.py run` を呼び、公開する形の Parquet・評価の JSON・図を出力ディレクトリに書く。`scripts/georef.sh` が使う |
 | `prepare.py` | 材料を集める |
 | `pass1.py`〜`pass4.py`・`coarse2_run.py` | 1〜4 周目の計算 |
 | `analyze.py`・`evaluate.py` | 周ごとに筆の結果と評価の数字を作る |

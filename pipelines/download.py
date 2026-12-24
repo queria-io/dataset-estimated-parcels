@@ -36,12 +36,12 @@ def download_results(repo: str | None = None) -> None:
         code = city["code"]
         base = f"https://github.com/{repo}/releases/download/{tag}/{code}"
         try:
-            urllib.request.urlretrieve(f"{base}.json", DATA / f"{code}.json")
+            urllib.request.urlretrieve(f"{base}.parquet", DATA / "parcel" / f"{code}.parquet")
         except urllib.error.HTTPError as e:
-            # 公開の基準を満たさなかった市区町村は結果が置かれない
+            # 公開の基準を満たさなかった市区町村は、筆が置かれない（評価の数字だけ置かれる）
             logger.warning("%s %s: no result in %s (%s)", code, city["name"], tag, e.code)
             continue
-        urllib.request.urlretrieve(f"{base}.parquet", DATA / "parcel" / f"{code}.parquet")
+        urllib.request.urlretrieve(f"{base}.json", DATA / f"{code}.json")
         lines = (DATA / f"{code}.json").read_text().splitlines()
         passes = {x["pass"]: x["metrics"] for x in map(json.loads, lines)}
         rows.append(dict(city_code=code, city_name=city["name"], method_version=version(),
