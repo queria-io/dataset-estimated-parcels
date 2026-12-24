@@ -7,10 +7,17 @@
 import json
 import sys
 
-rows = {r["pass"]: r["metrics"] for r in map(json.loads, open(sys.argv[1]))}
-m = rows["p4"]
-ok = m["confident"] > 0 and m["overlap"] <= 0.02
-if m["anchors_hit"] >= 5:
-    ok &= m["anchors_5m"] / m["anchors_hit"] >= 0.95
-print(json.dumps(m, ensure_ascii=False), "pass" if ok else "fail")
-sys.exit(0 if ok else 1)
+
+def judge(m):
+    """最後の周の評価の数字 m が基準を満たすか。満たさなかった条件の名前も返す"""
+    fails = ([] if m["confident"] else ["no_confident_parcels"]) + ([] if m["overlap"] <= 0.02 else ["overlap_over_2pct"])
+    if m["anchors_hit"] >= 5 and m["anchors_5m"] / m["anchors_hit"] < 0.95:
+        fails.append("anchors_within_5m_under_95pct")
+    return dict(ok=not fails, fails=fails)
+
+
+if __name__ == "__main__":
+    m = {r["pass"]: r["metrics"] for r in map(json.loads, open(sys.argv[1]))}["p4"]
+    ok = judge(m)["ok"]
+    print(json.dumps(m, ensure_ascii=False), "pass" if ok else "fail")
+    sys.exit(0 if ok else 1)

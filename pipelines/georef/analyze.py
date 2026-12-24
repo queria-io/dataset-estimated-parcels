@@ -27,6 +27,9 @@ for r in res:
     r['move'] = float(np.linalg.norm(apply(r['p0'], cu) - apply(r['p'], cu))) if 'p0' in r else None
     r['estimate'] = (not r['conf'] and r['margin'] >= TH_LOW and r['nbuild'] >= MINB and scale_ok(r['p'])
                      and r['move'] is not None and r['move'] < MOVE)
+    # 確信ありにならなかった理由（georef.py report が数える）
+    r['reason'] = ('confident' if r['conf'] else 'estimate' if r['estimate'] else 'few_buildings' if r['nbuild'] < MINB
+                   else 'low_margin' if r['margin'] < TH(r)[0] else 'scale')
     for b in r['blocks']:
         b['nbuild'] = nbuild(b['p'], [gs[k] for k in np.where(b['mask'])[0]])
         b['conf'] = b['margin'] >= TH(b)[1] and b['nbuild'] >= MINB and scale_ok(b['p'])
