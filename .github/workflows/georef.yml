@@ -2,7 +2,7 @@ name: Georef
 
 # scripts/georef.sh と同じことを GitHub Actions で行う。手元で回せないときに手で動かす。
 # 市区町村ごとに位置合わせを計算し、方法のバージョンごとのリリース（georef-v<VERSION>）に置いて、
-# 終わったらデータセットを作り直す（Apply）
+# cities.yml の全部の市区町村の結果がそろったらデータセットを作り直す（Apply）
 on:
   workflow_dispatch:
     inputs:
@@ -68,6 +68,7 @@ jobs:
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run sync.yml --repo "${{ github.repository }}"
+        run: scripts/apply.sh
