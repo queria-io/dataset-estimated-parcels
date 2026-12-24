@@ -6,10 +6,15 @@
   georef.py report  <city_code> [--sheets N]    結果の数字、置けなかった理由、地番図との答え合わせ、公開の基準
   georef.py compare <変える前の WORK> <変えた後の WORK>   同じ標本の report を比べ、採るかどうかを出す
 
+大きい市区町村は、図面で n 個に分けて別々の機械で計算し、あとで 1 つにまとめられる（どの周も図面ごとに独立している）。
+  georef.py run     <city_code> --shard i/n --out <DIR>    n 個に分けた i 番目だけを回し、周ごとの結果を DIR に置く
+  georef.py merge   <city_code> --parts <DIR> [--out ..]   n 個の結果をまとめ、分けずに回したときと同じ結果と report を作る
+  georef.py plan    [--cities "a b"] [--have '<JSON>']     計算する市区町村と分け方を出す（targets.csv の筆の数から決める）
+
 作業ディレクトリは WORK/<city_code>（標本は WORK/<city_code>-s<N>）。WORK の既定は ~/.cache/estimated-parcels/work。
 途中で止まっても、同じコマンドで続きから進む。読み方は README.md（このディレクトリ）にある。
 """
-import argparse, glob, hashlib, json, os, pickle, subprocess, sys, time
+import argparse, csv, glob, hashlib, json, os, pickle, shutil, subprocess, sys, time
 
 from gate import judge
 
@@ -21,6 +26,8 @@ PASSES = ["p1", "p2", "p3", "p4"]
 MIN_BUILDINGS = 25  # analyze.py の MINB と同じ
 TRUTH = "municipal_chibanzu"  # 自治体の地番図と筆 ID で対応が付いた区画（Queria の公開データセット）
 CPU_MIN_PER_PARCEL = 0.007  # 目安。国立市 3.6 万筆が 4 並列で 1 時間ほど
+SHARD_PARCELS = 60000  # 分けるときの 1 個あたりの筆の数の目安。4 並列で 2 時間ほど
+PARTS = ["p1.pkl", "p2.pkl", "p3.pkl", "coarse2.pkl", "p4.pkl"]
 
 
 def say(*a):
@@ -130,15 +137,21 @@ def pick(base, n):
     return files
 
 
-def sample_dir(city, base, w, n):
-    """標本の作業ディレクトリ。材料は市区町村全体のものを指し、筆だけ標本の図面に絞る"""
+def shard(base, i, n):
+    """n 個に分けた i 番目の図面。図面の名前のハッシュの順に並べ、n 個おきに取る"""
+    import duckdb
+    files = [f for (f,) in duckdb.sql(f"select distinct file from '{base}/p.parquet' where lg is not null").fetchall()]
+    return sorted(files, key=lambda f: hashlib.md5(f.encode()).hexdigest())[i - 1::n]
+
+
+def subset_dir(base, w, files):
+    """図面の一部だけを回す作業ディレクトリ。材料は市区町村全体のものを指し、筆だけ files の図面に絞る"""
     if os.path.exists(os.path.join(w, "files")):
         return
     import duckdb
     os.makedirs(w, exist_ok=True)
-    files = pick(base, n)
     for f in [m for m in MATERIALS if m != "p.parquet"] + ["truth.parquet", ".duckdb_extensions"]:
-        if not os.path.lexists(os.path.join(w, f)):
+        if os.path.exists(os.path.join(base, f)) and not os.path.lexists(os.path.join(w, f)):
             os.symlink(os.path.join(base, f), os.path.join(w, f))
     duckdb.execute(f"copy (select * from '{base}/p.parquet' where lg is null or list_contains($1, file)) to '{w}/p.parquet'", [files])
     full = json.load(open(os.path.join(base, "check.json")))
@@ -157,23 +170,71 @@ def stages(city, procs):
             ("p4.pkl", ["pass4.py", city, "p3.parquet.chk.pkl", "p4.pkl", "coarse2.pkl"], {"MAXT": "100"}), analyze("p4")]
 
 
-def run(a):
-    base, w = workdir(a.city, 0, a.work), a.dir or workdir(a.city, a.sheets, a.work)
-    if not a.sheets:
-        base = w
-    prepare(a.city, base)
-    check(a.city, base)
-    if a.sheets:
-        sample_dir(a.city, base, w, a.sheets)
+def advance(a, w):
+    """まだ無い段を順に作る。掛かった秒数を返す"""
     t0 = time.time()
     for out, cmd, env in stages(a.city, a.procs):
         if not os.path.exists(os.path.join(w, out)):
             say(f"{a.city}: {out}")
             py(*cmd, cwd=w, log=out + ".log", env={"PROCS": str(a.procs), **env})
+    return int(time.time() - t0)
+
+
+def run(a):
+    base = workdir(a.city, 0, a.work)
+    i, n = map(int, a.shard.split("/")) if a.shard else (0, 0)
+    w = a.dir or (f"{base}-{i}of{n}" if n else workdir(a.city, a.sheets, a.work))
+    if not a.sheets and not n:
+        base = w
+    prepare(a.city, base)
+    check(a.city, base)
+    if a.sheets or n:
+        subset_dir(base, w, shard(base, i, n) if n else pick(base, a.sheets))
+    t = advance(a, w)
     seconds = os.path.join(w, "seconds")
     if not os.path.exists(seconds):
-        open(seconds, "w").write(str(int(time.time() - t0)))
+        open(seconds, "w").write(str(t))
+    if not n:
+        return report(a)
+    os.makedirs(a.out, exist_ok=True)
+    for f in PARTS + ["seconds"]:
+        shutil.copy(os.path.join(w, f), os.path.join(a.out, f"{a.city}.{i}of{n}.{f}"))
+    return dict(city=a.city, shard=a.shard, files=len(open(os.path.join(w, "files")).read().split()),
+                seconds=int(open(seconds).read()), parts=a.out)
+
+
+def merge(a):
+    """n 個に分けて回した周ごとの結果を 1 つにまとめる。筆ごとのまとめと検査（analyze.py）は市区町村全体でやり直す"""
+    w = a.dir or workdir(a.city, 0, a.work)
+    prepare(a.city, w)
+    check(a.city, w)
+    part = lambda f: sorted(glob.glob(os.path.join(a.parts, f"{a.city}.*of*.{f}")))
+    n = {int(os.path.basename(f).split(".")[1].split("of")[1]) for f in part("p4.pkl")}
+    if len(n) != 1 or len(part("p4.pkl")) != min(n):
+        return dict(error="parts missing", city=a.city, found=[os.path.basename(f) for f in part("p4.pkl")])
+    load = lambda f: [pickle.load(open(x, "rb")) for x in part(f)]
+    for f in PARTS:
+        whole = {k: v for d in load(f) for k, v in d.items()} if f == "coarse2.pkl" else [r for rs in load(f) for r in rs]
+        pickle.dump(whole, open(os.path.join(w, f), "wb"))
+    open(os.path.join(w, "seconds"), "w").write(str(sum(int(open(x).read()) for x in part("seconds"))))
+    advance(a, w)
     return report(a)
+
+
+def plan(a):
+    """計算する市区町村と分け方。targets.csv の任意座標系の筆の数を SHARD_PARCELS で割って分ける。
+    have（結果のあるファイル名の一覧）に <city_code>.json がある市区町村は除く。分けた数の合計が limit を超える手前で止める"""
+    parcels = {r["city_code"]: int(r["local_parcels"]) for r in csv.DictReader(open(os.path.join(S, "targets.csv")))}
+    have = set(json.loads(a.have or "[]"))
+    want = [c for c in (a.cities.split() or parcels) if f"{c}.json" not in have]
+    shards = lambda c: -(-parcels.get(c, 0) // SHARD_PARCELS) or 1
+    cities, total = [], 0
+    for c in want:
+        if total + shards(c) > a.limit:
+            break
+        cities.append(c); total += shards(c)
+    return dict(cities=cities, left=len(want) - len(cities),
+                shards=[dict(city=c, shard=f"{i}/{shards(c)}") for c in cities for i in range(1, shards(c) + 1)])
 
 
 def metrics(city, w):
@@ -237,7 +298,8 @@ def truth(w):
 
     def accuracy(levels):
         e = np.array([dist(xy, answer[k]) for l, k, xy in placed if l in levels and k in answer])
-        return dict(checked=len(e), **(dict(median_m=round(float(np.median(e)), 2), within_5m=round(float((e <= 5).mean()), 4),
+        return dict(checked=len(e), **(dict(median_m=round(float(np.median(e)), 2), within_1m=round(float((e <= 1).mean()), 4),
+                                            within_5m=round(float((e <= 5).mean()), 4),
                                             over_30m=round(float((e > 30).mean()), 4)) if len(e) else {}))
 
     res = pickle.load(open(os.path.join(w, "p4.parquet.chk.pkl"), "rb"))["res"]
@@ -315,7 +377,7 @@ def compare(a):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("check", "run", "status", "report"):
+    for name in ("check", "run", "status", "report", "merge"):
         p = sub.add_parser(name)
         p.add_argument("city")
         p.add_argument("--sheets", type=int, default=0, help="標本にする図郭の数の目安（0 は全部）")
@@ -323,10 +385,16 @@ if __name__ == "__main__":
         p.add_argument("--dir", help="作業ディレクトリそのもの")
         p.add_argument("--out", help="公開する形の Parquet・評価の JSON・図を書くディレクトリ")
         p.add_argument("--procs", type=int, default=int(os.environ.get("PROCS", 4)))
+        p.add_argument("--shard", help="i/n。図面を n 個に分けた i 番目だけを回す（run。--out に周ごとの結果を置く）")
+        p.add_argument("--parts", help="分けて回した結果のあるディレクトリ（merge）")
+    p = sub.add_parser("plan")
+    p.add_argument("--cities", default="", help="市区町村コード（空白区切り）。省略すると targets.csv の全部")
+    p.add_argument("--have", help="結果のあるファイル名の JSON 配列")
+    p.add_argument("--limit", type=int, default=250, help="分けた数の合計の上限")
     p = sub.add_parser("compare")
     p.add_argument("before"); p.add_argument("after")
     a = ap.parse_args()
-    for k in ("work", "dir", "out", "before", "after"):
+    for k in ("work", "dir", "out", "before", "after", "parts"):
         if getattr(a, k, None):
             setattr(a, k, os.path.abspath(getattr(a, k)))
     if a.cmd == "check":
@@ -334,4 +402,5 @@ if __name__ == "__main__":
         prepare(a.city, w)
         emit({k: v for k, v in check(a.city, w).items() if k != "per_sheet"})
     else:
-        emit(dict(run=run, status=status, report=report, compare=compare)[a.cmd](a))
+        d = emit(dict(run=run, status=status, report=report, compare=compare, merge=merge, plan=plan)[a.cmd](a))
+        sys.exit(1 if "error" in d else 0)

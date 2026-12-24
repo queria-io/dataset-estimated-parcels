@@ -100,6 +100,6 @@ WHERE city_code = '13215';
 
 足す前に、置けそうかを数え、図面の一部で試して、地番図との誤差と置けなかった理由を確かめられます。コマンドと数字の読み方は [pipelines/georef/README.md](pipelines/georef/README.md) にあります。
 
-`cities.yml` に市区町村コードと名前を足して main に入れたあと、`scripts/georef.sh` を動かします。まだ結果の無い市区町村を計算し、公開の基準を満たした結果をリリース（`georef-v<バージョン>`）に置きます。`cities.yml` の全部の市区町村の結果がそろうと、データセットを作り直します。手元で回せないときは、GitHub Actions の Georef を手で動かしても同じことができます。
+`cities.yml` に市区町村コードと名前を足して main に入れたあと、`scripts/georef.sh` を動かします。まだ結果の無い市区町村を計算し、公開の基準を満たした結果をリリース（`georef-v<バージョン>`）に置きます。`cities.yml` の全部の市区町村の結果がそろうと、データセットを作り直します。手元で回せないときは、GitHub Actions の Georef を手で動かしても同じことができます。Georef は大きい市区町村を図面で分けて並列に計算します（[位置合わせの手順](pipelines/georef/README.md)の「大きい市区町村を分けて回す」）。
 
 求め方を変えたときは `pipelines/georef/VERSION` を 1 つ上げます。`scripts/georef.sh` がすべての市区町村を新しい方法で計算し直します。PR には、変える前と後を同じ図面で比べた結果（`georef.py compare` が出す JSON）を書きます。
