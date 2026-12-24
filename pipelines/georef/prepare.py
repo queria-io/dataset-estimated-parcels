@@ -19,24 +19,27 @@ for e in EXT: import_extension(e, con=c); c.load_extension(e)
 c.sql("SET geometry_always_xy = true")
 for alias, ds in [('g', 'geospatial'), ('gsi', 'gsi'), ('n', 'nlftp'), ('e', 'e_stat'), ('rl', 'reinfolib'),
                   ('j', 'japan_address_code'), ('a', 'address_br')]:
-    c.sql(f"ATTACH 'ducklake:https://data.queria.io/{ds}/metadata.db' AS {alias} (READ_ONLY)")
+    # データファイルは tables/ にある。メタデータの data_path が古い場所を指すことがあるので、渡して上書きする
+    c.sql(f"""ATTACH 'ducklake:https://data.queria.io/{ds}/metadata.db' AS {alias}
+      (READ_ONLY, DATA_PATH 'https://data.queria.io/datasets/queria/{ds}/tables/', OVERRIDE_DATA_PATH true)""")
 
 def done(f): return os.path.exists(f) and os.path.getsize(f) > 0
 
 if not done('p.parquet'):
-    c.sql(f"""copy (select * exclude(geometry, local_geometry), st_aswkb(geometry) g, st_aswkb(local_geometry) lg
-      from g.chizu.parcel where city_code = '{city}') to 'p.parquet'""")
+    c.sql(f"""copy (select city_code, file, parcel_id as fude_id, larger_section_town as oaza, chome,
+        land_number as chiban, coordinate_system as crs, st_aswkb(geometry) g, st_aswkb(local_geometry) lg
+      from g.cadastral_maps.parcels where city_code = '{city}') to 'p.parquet'""")
 pref = city[:2]
 if not done('town.parquet'):
     c.sql(f"""copy (select t.oaza_cho::varchar oaza, t.chome::varchar chome, t.koaza::varchar koaza, s.shape_method::varchar shape_method,
         st_aswkb(s.geometry) g
-      from j.main.town_shape s
-      join (select distinct local_government_code as lg_code, street_address_id as machiaza_id,
+      from j.address.town_shapes s
+      join (select distinct local_government_code, street_address_id,
           larger_section_town as oaza_cho, chome, small_administrative_unit as koaza
-          from a.addresses.towns) t using (lg_code, machiaza_id)
-      where substr(s.lg_code, 1, 5) = '{city}') to 'town.parquet'""")
+          from a.addresses.towns) t using (local_government_code, street_address_id)
+      where substr(s.local_government_code, 1, 5) = '{city}') to 'town.parquet'""")
 if not done('sa.parquet'):
-    c.sql(f"copy (select key_code, city_code, area_name, st_aswkb(geometry) g from e.boundary.small_area where prefecture_code = '{pref}') to 'sa.parquet'")
+    c.sql(f"copy (select key_code, city_code, area_name, st_aswkb(geometry) g from e.boundary.small_area_boundaries where prefecture_code = '{pref}') to 'sa.parquet'")
 x0, y0, x1, y1 = c.sql(f"select min(st_xmin(st_geomfromwkb(g))), min(st_ymin(st_geomfromwkb(g))), max(st_xmax(st_geomfromwkb(g))), max(st_ymax(st_geomfromwkb(g))) from 'sa.parquet' where key_code like '{city}%'").fetchall()[0]
 x0, y0, x1, y1 = x0 - 0.02, y0 - 0.02, x1 + 0.02, y1 + 0.02  # 市境の外 2km ほども含める
 # 国土地理院の建物と道路は、ズームレベル 16 のタイルごとに切ってある。範囲にかかるタイルの行を取る
@@ -52,10 +55,11 @@ if not done('r.parquet'):
       where {tiles} and coalesce(level, 0) = 0 and road_class <> '高速自動車国道等') to 'r.parquet'""")
 # 位置参照情報の地番（親番）の点。図郭ごとの初めの位置に使う（core.isj_init）
 if not done('isj.parquet'):
-    c.sql(f"""copy (select oaza_chome_name, block_number, lng, lat from n.isj.block
-      where substr(lg_code, 1, 5) = '{city}' and not is_residential_address and is_representative) to 'isj.parquet'""")
+    c.sql(f"""copy (select larger_section_town_and_chome as oaza_chome_name, block_number,
+        longitude as lng, latitude as lat from n.location_reference.blocks
+      where substr(local_government_code, 1, 5) = '{city}' and not is_residential_address and is_representative) to 'isj.parquet'""")
 
-# 図郭: 元の XML の「図郭／筆参照」から取る（chizu.parcel には無い）
+# 図郭: 元の XML の「図郭／筆参照」から取る（cadastral_maps.parcels には無い）
 NS = '{http://www.moj.go.jp/MINJI/tizuxml}'
 Z = '{http://www.moj.go.jp/MINJI/tizuzumen}'
 def sheets_from_xml(name, data, rows, sh):
@@ -72,7 +76,7 @@ def sheets_from_xml(name, data, rows, sh):
 if not done('sheet_fude.parquet'):
     local = {f for (f,) in c.sql("select distinct file from 'p.parquet' where crs = '任意座標系'").fetchall()}
     rows, sh = [], []
-    for (url,) in c.sql(f"select url from g.chizu.source_file where city_code = '{city}'").fetchall():
+    for (url,) in c.sql(f"select source_url from g.cadastral_maps.source_files where city_code = '{city}'").fetchall():
         outer = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(url).read()))
         for n in outer.namelist():
             blobs = [(n, outer.read(n))]
@@ -88,8 +92,8 @@ if not done('sheet_fude.parquet'):
 
 # 地価公示・地価調査の標準地。所在は地番で書かれ、経緯度が公表されている。2002 年以前の座標はずれがあるので使わない
 if not done('anchors.json'):
-    rows = c.sql(f"""select city_code, location, municipality_name, prefecture_name, arg_max(longitude, year), arg_max(latitude, year)
-      from rl.main.mart_land_prices where city_code = '{city}' and year >= 2003 group by all""").fetchall()
+    rows = c.sql(f"""select city_code, location, city_and_county, prefecture, arg_max(longitude, year), arg_max(latitude, year)
+      from rl.real_estate.land_prices where city_code = '{city}' and year >= 2003 group by all""").fetchall()
     out = []
     for cc, loc, mun, prefn, lng, lat in rows:
         for pre in (prefn or '', mun or ''):
