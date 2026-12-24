@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # まだ結果の無い市区町村を手元で計算し、公開の基準を満たした結果をリリース（georef-v<VERSION>）に置いて、
-# データセットの作り直し（Apply）を呼ぶ。途中で止まっても、同じコマンドで続きから進む。
+# cities.yml の全部の市区町村がそろったらデータセットの作り直し（Apply）を呼ぶ（apply.sh）。途中で止まっても、同じコマンドで続きから進む。
 # 使い方: scripts/georef.sh [市区町村コード ...]（省略すると cities.yml のうち結果の無いもの）
 # 環境変数: WORK（作業ディレクトリ、既定 ~/.cache/estimated-parcels）、PROCS（並列数、既定は CPU の数）
 # gh（このリポジトリへの書き込み権限）と uv が要る
@@ -23,4 +23,4 @@ for C in "${CITIES[@]}"; do
     gh release upload "$TAG" -R "$REPO" "$WORK/$TAG/out/$C".{parquet,json} "$WORK/$TAG/out/$C"-*.png --clobber
   fi
 done
-gh workflow run sync.yml -R "$REPO"
+scripts/apply.sh
