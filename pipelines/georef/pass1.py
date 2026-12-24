@@ -11,21 +11,7 @@ B = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql("select g from 'b.parq
 R = [proj(wkb.loads(bytes(g))) for (g,) in c.sql("select g from 'r.parquet'").fetchall()]
 RXY = road_points(R); BXY, BOWN = building_samples(B)
 towns = load_towns(c, city)
-jobs = []
-for (file,) in c.sql(f"select distinct file from 'p.parquet' where city_code='{city}' and lg is not null order by 1").fetchall():
-    if files and file not in files: continue
-    m = load_map(c, file)
-    sf = dict(c.sql(f"select fude_id, sheet from 'sheet_fude.parquet' where file='{file}'").fetchall())
-    m['sheet'] = np.array([sf.get(i, 'none') for i in m['ids']])
-    p0, n = coarse(m, towns); pf = isj_init_file(*isj_pairs(m))
-    for sh in np.unique(m['sheet']):
-        msk = m['sheet'] == sh
-        # 道・水路など（長狭物）は筆の地としない。すき間として扱う
-        msk &= ~np.array([str(x).startswith(('道', '水', '長狭物', '無地番')) for x in m['chiban']])
-        if msk.sum() >= 10:
-            p0s = starts(m, sh, pf, p0)
-            if p0s:
-                jobs.append((file, sh, p0s, m['ids'][msk], m['geoms'][msk], isj_pairs({a: v[m['sheet'] == sh] for a, v in m.items()})))
+jobs = [(j['file'], j['sheet'], j['p0s'], j['ids'], j['geoms'], j['pts']) for j in sheet_jobs(c, city, towns, files) if j['p0s']]
 
 def run(job):
     try:

@@ -179,6 +179,29 @@ def starts(m, sheet, p_file, p_town):
     return out
 
 
+NOT_LAND = ('道', '水', '長狭物', '無地番')  # 筆の地としない地番。すき間として扱う
+
+
+def sheet_jobs(c, city, towns, files=None):
+    """図郭ごとに、合わせる筆と初めの置き方の候補を返す。道・水路などを除いた筆が 10 未満の図郭は候補を作らない（p0s が None）。
+    from_points・from_file・from_town は、図郭の点・図面全体の点・町字の境界のどれで初めの置き方が決まるか"""
+    for (file,) in c.sql(f"select distinct file from 'p.parquet' where city_code='{city}' and lg is not null order by 1").fetchall():
+        if files and file not in files:
+            continue
+        m = load_map(c, file)
+        sf = dict(c.sql(f"select fude_id, sheet from 'sheet_fude.parquet' where file='{file}'").fetchall())
+        m['sheet'] = np.array([sf.get(i, 'none') for i in m['ids']])
+        p0, _ = coarse(m, towns)
+        pf = isj_init_file(*isj_pairs(m))
+        for sh in np.unique(m['sheet']):
+            k = m['sheet'] == sh
+            land = k & ~np.array([str(x).startswith(NOT_LAND) for x in m['chiban']])
+            pts = isj_pairs({a: v[k] for a, v in m.items()})
+            yield dict(file=file, sheet=sh, parcels=int(k.sum()), ids=m['ids'][land], geoms=m['geoms'][land], pts=pts,
+                       p0s=starts(m, sh, pf, p0) if land.sum() >= 10 else None,
+                       from_points=len(pts[0]) >= 2, from_file=pf is not None, from_town=p0 is not None)
+
+
 class Field:
     """図面の筆の境界からの符号付き距離（筆の内側が正、すき間が負）。"""
 
