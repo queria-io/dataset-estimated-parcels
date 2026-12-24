@@ -14,7 +14,9 @@ def split_blocks(geoms, min_n=12):
     keep = [k for k in range(len(parts)) if (lab == k).sum() >= min_n]
     return lab, keep
 
-def align_blocks(geoms, p_sheet, RXY, BXY, BOWN, maxt=50):
+def align_blocks(geoms, sheet_ps, pts, RXY, BXY, BOWN, maxt=50):
+    """街区ごとに合わせる。sheet_ps は図郭の置き方の候補で、どれから始めた結果も同じ場で比べる。
+    図郭の 1 位だけから始めると、1 位が外れているとき、外れた場所で街区だけが合って見えることがある"""
     lab, keep = split_blocks(geoms)
     out = []
     for k in keep:
@@ -22,13 +24,17 @@ def align_blocks(geoms, p_sheet, RXY, BXY, BOWN, maxt=50):
         g = geoms[msk]
         dom = shapely.convex_hull(shapely.union_all(g)).buffer(5)
         F = SheetField(g, dom, pad=maxt + 20)
-        reg = shapely.Polygon(apply(p_sheet, np.asarray(dom.exterior.coords))).buffer(maxt + 60)
-        rs = shapely.contains_xy(reg, RXY[:, 0], RXY[:, 1]); bs = shapely.contains_xy(reg, BXY[:, 0], BXY[:, 1])
-        if bs.sum() < 30 or rs.sum() < 10:
-            continue
-        bm = np.isin(BOWN, np.unique(BOWN[bs])); _, own = np.unique(BOWN[bm], return_inverse=True)
         uv = np.array([[x.centroid.x, x.centroid.y] for x in g])
-        r = align4.align_sheet(F, dom, RXY[rs], BXY[bm], own, p_sheet, uv, thetas=np.deg2rad(np.arange(-8, 8.1, 1)), maxt=maxt)
-        r.update(mask=msk, n=int(msk.sum()))
-        out.append(r)
+        cands = []
+        for p in sheet_ps:
+            reg = shapely.Polygon(apply(p, np.asarray(dom.exterior.coords))).buffer(maxt + 60)
+            rs = shapely.contains_xy(reg, RXY[:, 0], RXY[:, 1]); bs = shapely.contains_xy(reg, BXY[:, 0], BXY[:, 1])
+            if bs.sum() < 30 or rs.sum() < 10:
+                continue
+            bm = np.isin(BOWN, np.unique(BOWN[bs])); _, own = np.unique(BOWN[bm], return_inverse=True)
+            cands += align4.align_sheet(F, dom, RXY[rs], BXY[bm], own, p, uv, thetas=np.deg2rad(np.arange(-8, 8.1, 1)), maxt=maxt)
+        if cands:
+            r = align4.choose(cands, uv, pts)
+            r.update(mask=msk, n=int(msk.sum()))
+            out.append(r)
     return out

@@ -29,25 +29,29 @@ for r in res:
     if near:
         jobs.append((r['file'], r['sheet'], [u[2] for u in near], r['ids'], gs))
 
+PREV = {(r['file'], r['sheet']): r for r in res}
+
 def run(job):
     file, sh, p0s, ids, geoms = job
     try:
         dom = shapely.convex_hull(shapely.union_all(list(geoms))).buffer(5)
         F = SheetField(geoms, dom)
         uv = np.array([[g.centroid.x, g.centroid.y] for g in geoms])
-        best = None
+        prev = PREV[(file, sh)]
+        cands = list(prev['cands'])
         for p0 in p0s:
             reg = shapely.Polygon(apply(p0, np.asarray(dom.exterior.coords))).buffer(120)
             rs = shapely.contains_xy(reg, RXY[:, 0], RXY[:, 1]); bs = shapely.contains_xy(reg, BXY[:, 0], BXY[:, 1])
             if bs.sum() < 50 or rs.sum() < 30: continue
             bm = np.isin(BOWN, np.unique(BOWN[bs])); _, own = np.unique(BOWN[bm], return_inverse=True)
-            r = align4.align_sheet(F, dom, RXY[rs], BXY[bm], own, p0, uv, maxt=int(os.environ.get("MAXT", 60)))
-            r['p0'] = p0
-            r['blocks'] = blocks.align_blocks(geoms, r['p'], RXY, BXY, BOWN)
-            score = max([r['margin']] + [b['margin'] for b in r['blocks']])
-            if best is None or score > best[0]: best = (score, r)
-        if best is None: return dict(file=file, sheet=sh, ids=ids, ok=False)
-        r = best[1]; r.update(file=file, sheet=sh, ids=ids, ok=True, n=len(ids))
+            cands += align4.align_sheet(F, dom, RXY[rs], BXY[bm], own, p0, uv, maxt=int(os.environ.get("MAXT", 60)))
+        if len(cands) == len(prev['cands']): return dict(file=file, sheet=sh, ids=ids, ok=False)
+        # 前の周の候補も残して選び直す。前の周の 1 位が正しいまま、新しい起点の探索で失われることがある
+        r = align4.choose(cands, uv, prev['pts'])
+        # 街区は図郭の候補から合わせる。候補が前の周と同じなら合わせ直さない
+        same = [id(p) for p in r['near']] == [id(p) for p in prev['near']]
+        r['blocks'] = prev['blocks'] if same else blocks.align_blocks(geoms, r['near'], prev['pts'], RXY, BXY, BOWN)
+        r.update(file=file, sheet=sh, ids=ids, ok=True, n=len(ids), pts=prev['pts'])
         print(sh, 'margin %.3f' % r['margin'], [round(b['margin'], 2) for b in r['blocks']], flush=True)
         return r
     except Exception as e:

@@ -62,18 +62,18 @@ def fit_similarity(uv, xy, w=None):
 
 
 def load_map(c, file):
-    rows = c.sql(f"select fude_id, oaza, chome, chiban, lg from 'p.parquet' where file='{file}'").fetchall()
-    ids, towns, chibans, geoms = [], [], [], []
-    for fid, oaza, chome, chiban, lg in rows:
+    rows = c.sql(f"select fude_id, oaza, chome, koaza, chiban, lg from 'p.parquet' where file='{file}'").fetchall()
+    ids, towns, koazas, chibans, geoms = [], [], [], [], []
+    for fid, oaza, chome, koaza, chiban, lg in rows:
         if lg is None:
             continue
         g = wkb.loads(bytes(lg))
-        ids.append(fid); towns.append(norm_town(oaza, chome)); chibans.append(chiban); geoms.append(g)
+        ids.append(fid); towns.append(norm_town(oaza, chome)); koazas.append(koaza); chibans.append(chiban); geoms.append(g)
     geoms = np.array(geoms, dtype=object)
     cen = np.array([[g.centroid.x, g.centroid.y] for g in geoms])
     med = np.median(cen, axis=0)
     keep = np.linalg.norm(cen - med, axis=1) < 4000  # 桁違いの外れ値の筆を除く
-    return dict(ids=np.array(ids)[keep], towns=np.array(towns)[keep], chiban=np.array(chibans)[keep],
+    return dict(ids=np.array(ids)[keep], towns=np.array(towns)[keep], koaza=np.array(koazas, dtype=object)[keep], chiban=np.array(chibans)[keep],
                 geoms=geoms[keep], cen=cen[keep])
 
 
@@ -103,33 +103,80 @@ def coarse(m, towns_real, low=0.6):
     return p, len(uv)
 
 
+def norm_koaza(koaza):
+    """字の名前をそろえる。登記の「字」は位置参照情報の名前に付かない"""
+    return re.sub(r"^字", "", koaza or "").replace("ヶ", "ケ")
+
+
 @functools.cache
 def isj_points():
-    """isj.parquet（prepare.py が作る）の点を、町字と地番の組ごとに平面直角座標で返す"""
-    return {(norm_town(name, ""), num): np.array(TO_XY.transform(lng, lat))
-            for name, num, lng, lat in duckdb.sql("select oaza_chome_name, block_number, lng, lat from 'isj.parquet'").fetchall()}
+    """isj.parquet（prepare.py が作る）の点を、町字・字・地番の組ごとに平面直角座標で返す"""
+    return {(norm_town(name, ""), norm_koaza(koaza), num): np.array(TO_XY.transform(lng, lat))
+            for name, koaza, num, lng, lat in duckdb.sql("""select oaza_chome_name, koaza, block_number, median(lng), median(lat)
+              from 'isj.parquet' group by all""").fetchall()}
 
 
-def isj_init(m, min_pts=5):
-    """位置参照情報の地番（親番）の点に、親番ごとの筆の重心を最小二乗で合わせる。図郭 1 枚分の m を渡す。
-    合う点が min_pts 未満なら None。点は 1 つあたり数十 m ずれるので、外れた点を落として合わせ直す"""
+def isj_pairs(m):
+    """図郭 1 枚分の m の、親番ごとの筆の重心と、同じ町字・字・親番の位置参照情報の点。
+    地番は字ごとに 1 から振り直されることがあるので、字まで一致する点だけを使う"""
     pts = isj_points()
     keys = {}
-    for i, (t, ch) in enumerate(zip(m["towns"], m["chiban"])):
+    for i, (t, k, ch) in enumerate(zip(m["towns"], m["koaza"], m["chiban"])):
         n = re.match(r"\d+", ch or "")
-        if n and (t, n.group(0)) in pts:
-            keys.setdefault((t, n.group(0)), []).append(i)
-    if len(keys) < min_pts:
-        return None
-    uv = np.array([m["cen"][i].mean(0) for i in keys.values()]); xy = np.array([pts[k] for k in keys])
-    keep = np.ones(len(uv), bool)
-    for _ in range(3):
-        p = fit_similarity(uv[keep], xy[keep])
-        p[0] = 1.0  # 縮尺は図面のメートルを信じる
-        p[2:] += (xy[keep] - apply(p, uv[keep])).mean(0)
-        r = np.linalg.norm(apply(p, uv) - xy, axis=1)
-        keep = r < max(3 * np.median(r[keep]), 20)
-    return p if keep.sum() >= min_pts else None
+        if n and (t, norm_koaza(k), n.group(0)) in pts:
+            keys.setdefault((t, norm_koaza(k), n.group(0)), []).append(i)
+    return (np.array([m["cen"][i].mean(0) for i in keys.values()]).reshape(-1, 2),
+            np.array([pts[k] for k in keys]).reshape(-1, 2))
+
+
+def geometric_median(a):
+    t = np.median(a, axis=0)
+    for _ in range(12):
+        w = 1 / np.maximum(np.linalg.norm(a - t, axis=1), 5)
+        t = (a * w[:, None]).sum(0) / w.sum()
+    return t
+
+
+def fit_points(uv, xy, scales, max_deg):
+    """uv を xy に合わせる相似変換を、縮尺と回転の格子で探す。外れた点は 100m で頭打ちにする。
+    点は 1 つあたり数十 m ずれるので、点だけで回転を決めると図面が大きく回る。公図はほぼ北が上なので、
+    回転は ±max_deg 度に限り、0 度から離れるほど不利にする"""
+    def fit(s, th):
+        r = xy - apply((s, th, 0, 0), uv)
+        t = geometric_median(r)
+        cost = np.minimum(np.linalg.norm(r - t, axis=1), 100).sum() / 35 + (th / np.deg2rad(8)) ** 2 / 2
+        return cost, np.array([s, th, *t])
+    return min((fit(s, th) for s in scales for th in np.deg2rad(np.arange(-max_deg, max_deg + 1, 1.0))), key=lambda x: x[0])[1]
+
+
+SHEET_SCALE = 1.02  # 図郭そのものの縮尺の目安
+
+
+def isj_init(uv, xy, min_pts=2):
+    """図郭 1 枚を、その図郭の点に合わせる。点が min_pts 未満なら None"""
+    return fit_points(uv, xy, [SHEET_SCALE], 20) if len(uv) >= min_pts else None
+
+
+def isj_init_file(uv, xy, min_pts=5):
+    """図面全体を点に合わせる。図郭は実際より間を空けて並んでいるので、縮尺も探す"""
+    return fit_points(uv, xy, np.arange(0.70, 1.06, 0.03), 15) if len(uv) >= min_pts else None
+
+
+def starts(m, sheet, p_file, p_town):
+    """図郭 sheet の初めの置き方の候補。図郭の点、図面全体の点（p_file）、町字の境界（p_town）の順に、
+    前の候補と 40m・5 度以内のものを除いて返す"""
+    k = m["sheet"] == sheet
+    cu = m["cen"][k].mean(0)
+    out = []
+    for p in (isj_init(*isj_pairs({a: v[k] for a, v in m.items()})), p_file, p_town):
+        if p is None:
+            continue
+        q = np.array([SHEET_SCALE, p[1], 0, 0])
+        q[2:] = apply(p, cu[None])[0] - apply(q, cu[None])[0]
+        same = lambda o: np.linalg.norm(apply(o, cu[None]) - apply(q, cu[None])) < 40 and abs(o[1] - q[1]) < np.deg2rad(5)
+        if not any(same(o) for o in out):
+            out.append(q)
+    return out
 
 
 class Field:
