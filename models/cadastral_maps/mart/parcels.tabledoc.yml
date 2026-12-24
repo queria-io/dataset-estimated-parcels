@@ -44,7 +44,7 @@ columns:
     dimension: categorical
   - name: margin
     title: 確かさ
-    description: 建物が 1 つの筆に収まる割合の、いちばん良い置き方と 5m 以上離れた次点の置き方の差。sheet と block は 0.2 以上、estimate は 0.1 以上
+    description: 建物が 1 つの筆に収まる割合と位置参照情報の点とのずれから決めた点数の、いちばん良い置き方と 5m より離れた次点の置き方の差。sheet は 0.1 以上、block は 0.15 以上（点が 3 つ未満の図郭は、どちらも 0.2 以上）、estimate は 0.1 以上
   - name: longitude
     title: 経度
     description: 推定した形の内側に取った代表点

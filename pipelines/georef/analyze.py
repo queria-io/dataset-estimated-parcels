@@ -2,9 +2,10 @@
 import os, sys, pickle, numpy as np, duckdb, shapely, pyarrow as pa, pyarrow.parquet as pq
 from shapely import wkb
 from core import *
+from align4 import MIN_ISJ
 pk, city, out = sys.argv[1], sys.argv[2], sys.argv[3]
-TH = 0.2
-TH_BLOCK = TH
+# 次点との差の下限（図郭, 街区）。位置参照情報の点でも候補を比べられる図郭（点が MIN_ISJ 以上）は、点の無い図郭より小さくてよい
+TH = lambda r: (0.1, 0.15) if r['n_isj'] >= MIN_ISJ else (0.2, 0.2)
 # 下の段（estimate）: 確信ありの条件は満たさないが、次点との差が TH_LOW 以上で、初めの置き方から MOVE m 未満しか動いていない図郭
 TH_LOW = 0.1
 MOVE = 30
@@ -21,14 +22,14 @@ def nbuild(p, gs):
 for r in res:
     gs = [geo[(r['file'], i)] for i in r['ids']]
     r['nbuild'] = nbuild(r['p'], gs)
-    r['conf'] = r['margin'] >= TH and r['nbuild'] >= MINB and scale_ok(r['p'])
+    r['conf'] = r['margin'] >= TH(r)[0] and r['nbuild'] >= MINB and scale_ok(r['p'])
     cu = np.array(shapely.union_all(gs).centroid.coords[0])[None]
     r['move'] = float(np.linalg.norm(apply(r['p0'], cu) - apply(r['p'], cu))) if 'p0' in r else None
     r['estimate'] = (not r['conf'] and r['margin'] >= TH_LOW and r['nbuild'] >= MINB and scale_ok(r['p'])
                      and r['move'] is not None and r['move'] < MOVE)
     for b in r['blocks']:
         b['nbuild'] = nbuild(b['p'], [gs[k] for k in np.where(b['mask'])[0]])
-        b['conf'] = b['margin'] >= TH_BLOCK and b['nbuild'] >= MINB and scale_ok(b['p'])
+        b['conf'] = b['margin'] >= TH(b)[1] and b['nbuild'] >= MINB and scale_ok(b['p'])
 meta = {(f, i): (o, ch, cb, g) for f, i, o, ch, cb, g in c.sql(f"select file, fude_id, oaza, chome, chiban, lg from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()}
 total = c.sql(f"select count(*) from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()[0][0]
 rows, polys, blk = [], [], []

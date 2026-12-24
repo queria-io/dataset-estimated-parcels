@@ -26,7 +26,7 @@ for alias, ds in [('g', 'geospatial'), ('gsi', 'gsi'), ('n', 'nlftp'), ('e', 'e_
 def done(f): return os.path.exists(f) and os.path.getsize(f) > 0
 
 if not done('p.parquet'):
-    c.sql(f"""copy (select city_code, file, parcel_id as fude_id, larger_section_town as oaza, chome,
+    c.sql(f"""copy (select city_code, file, parcel_id as fude_id, larger_section_town as oaza, chome, small_administrative_unit as koaza,
         land_number as chiban, coordinate_system as crs, st_aswkb(geometry) g, st_aswkb(local_geometry) lg
       from g.cadastral_maps.parcels where city_code = '{city}') to 'p.parquet'""")
 pref = city[:2]
@@ -55,7 +55,7 @@ if not done('r.parquet'):
       where {tiles} and coalesce(level, 0) = 0 and road_class <> '高速自動車国道等') to 'r.parquet'""")
 # 位置参照情報の地番（親番）の点。図郭ごとの初めの位置に使う（core.isj_init）
 if not done('isj.parquet'):
-    c.sql(f"""copy (select larger_section_town_and_chome as oaza_chome_name, block_number,
+    c.sql(f"""copy (select larger_section_town_and_chome as oaza_chome_name, small_administrative_unit as koaza, block_number,
         longitude as lng, latitude as lat from n.location_reference.blocks
       where substr(local_government_code, 1, 5) = '{city}' and not is_residential_address and is_representative) to 'isj.parquet'""")
 

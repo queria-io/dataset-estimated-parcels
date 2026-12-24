@@ -1,4 +1,4 @@
-"""1 周目: 町丁目の境界で図面全体を置き、図郭ごと・街区ごとに建物と道路に合わせる。"""
+"""1 周目: 位置参照情報の地番の点と町字の境界で初めの置き方を決め、図郭ごと・街区ごとに建物と道路に合わせる。"""
 import sys, numpy as np, duckdb, shapely, pickle, time
 from multiprocessing import Pool
 from shapely import wkb
@@ -17,17 +17,15 @@ for (file,) in c.sql(f"select distinct file from 'p.parquet' where city_code='{c
     m = load_map(c, file)
     sf = dict(c.sql(f"select fude_id, sheet from 'sheet_fude.parquet' where file='{file}'").fetchall())
     m['sheet'] = np.array([sf.get(i, 'none') for i in m['ids']])
-    p0, n = coarse(m, towns)
+    p0, n = coarse(m, towns); pf = isj_init_file(*isj_pairs(m))
     for sh in np.unique(m['sheet']):
         msk = m['sheet'] == sh
         # 道・水路など（長狭物）は筆の地としない。すき間として扱う
         msk &= ~np.array([str(x).startswith(('道', '水', '長狭物', '無地番')) for x in m['chiban']])
         if msk.sum() >= 10:
-            # 位置参照情報の地番の点が図郭に 5 つ以上あれば、その点に合わせた位置から始める
-            # 町丁目の境界で図面を置けなくても（大字の広い山あい）、この点で置ければ始める
-            ps = isj_init({k: v[m['sheet'] == sh] for k, v in m.items()})
-            if ps is not None or p0 is not None:
-                jobs.append((file, sh, p0 if ps is None else ps, m['ids'][msk], m['geoms'][msk]))
+            p0s = starts(m, sh, pf, p0)
+            if p0s:
+                jobs.append((file, sh, p0s, m['ids'][msk], m['geoms'][msk], isj_pairs({a: v[m['sheet'] == sh] for a, v in m.items()})))
 
 def run(job):
     try:
@@ -37,19 +35,22 @@ def run(job):
         return dict(file=job[0], sheet=job[1], ids=job[3], ok=False)
 
 def run1(job):
-    file, sh, p0, ids, geoms = job
+    file, sh, p0s, ids, geoms, pts = job
     t = time.time()
     dom = shapely.convex_hull(shapely.union_all(geoms)).buffer(5)
     F = SheetField(geoms, dom)
-    reg = shapely.Polygon(apply(p0, np.asarray(dom.exterior.coords))).buffer(180)
-    rs = shapely.contains_xy(reg, RXY[:, 0], RXY[:, 1]); bs = shapely.contains_xy(reg, BXY[:, 0], BXY[:, 1])
-    if bs.sum() < 50 or rs.sum() < 30:
-        return dict(file=file, sheet=sh, ids=ids, ok=False)
-    bm = np.isin(BOWN, np.unique(BOWN[bs])); _, own = np.unique(BOWN[bm], return_inverse=True)
     uv = np.array([[g.centroid.x, g.centroid.y] for g in geoms])
-    r = align4.align_sheet(F, dom, RXY[rs], BXY[bm], own, p0, uv)
-    r.update(file=file, sheet=sh, ids=ids, ok=True, p0=p0, n=len(ids))
-    r['blocks'] = blocks.align_blocks(geoms, r['p'], RXY, BXY, BOWN)
+    cands = []
+    for p0 in p0s:
+        reg = shapely.Polygon(apply(p0, np.asarray(dom.exterior.coords))).buffer(180)
+        rs = shapely.contains_xy(reg, RXY[:, 0], RXY[:, 1]); bs = shapely.contains_xy(reg, BXY[:, 0], BXY[:, 1])
+        if bs.sum() < 50 or rs.sum() < 30: continue
+        bm = np.isin(BOWN, np.unique(BOWN[bs])); _, own = np.unique(BOWN[bm], return_inverse=True)
+        cands += align4.align_sheet(F, dom, RXY[rs], BXY[bm], own, p0, uv)
+    if not cands: return dict(file=file, sheet=sh, ids=ids, ok=False)
+    r = align4.choose(cands, uv, pts)
+    r.update(file=file, sheet=sh, ids=ids, ok=True, n=len(ids), pts=pts)
+    r['blocks'] = blocks.align_blocks(geoms, r['near'], pts, RXY, BXY, BOWN)
     r['sec'] = time.time() - t
     nb = len(r['blocks']); good = sum(b['margin'] >= 0.2 for b in r['blocks'])
     r['block_summary'] = (nb, good, sum(b['n'] for b in r['blocks'] if b['margin'] >= 0.2))
