@@ -16,6 +16,10 @@ BC = np.array([proj(wkb.loads(bytes(g))).centroid.coords[0] for (g,) in c.sql("s
 geo = {(f, i): wkb.loads(bytes(g)) for f, i, g in c.sql(f"select file, fude_id, lg from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()}
 MINB = 25
 scale_ok = lambda p: SCALE[0] <= p[0] <= SCALE[1]
+def area_only(g):
+    """面の部分だけにする。形を直したときに線や点が混ざった筆（GeometryCollection）がある"""
+    if g.geom_type != 'GeometryCollection': return g
+    return shapely.union_all([x for x in g.geoms if x.geom_type in ('Polygon', 'MultiPolygon')])
 def nbuild(p, gs):
     hull = shapely.transform(shapely.convex_hull(shapely.union_all(list(gs))), lambda a: apply(p, a))
     return int(shapely.contains_xy(hull, BC[:, 0], BC[:, 1]).sum())
@@ -45,10 +49,11 @@ for si, r in enumerate(res):
             for k in np.where(b['mask'])[0]: level[k], P[k], M[k], bid[k] = 'block', b['p'], b['margin'], si * 1000 + bi + 1
     for k, fid in enumerate(r['ids']):
         o, ch, cb, g = meta[(r['file'], fid)]
-        g = wkb.loads(bytes(g))
+        g = area_only(wkb.loads(bytes(g)))
         row = dict(file=r['file'], fude_id=fid, sheet=r['sheet'], oaza=o, chome=ch, chiban=cb, level=level[k], margin=float(M[k]),
                    block=int(bid[k]), overlap=False, lng=None, lat=None, geometry=None)
-        if P[k] is not None:
+        if g.is_empty: row['level'] = 'none'
+        elif P[k] is not None:
             gx = shapely.transform(g, lambda a: apply(P[k], a))
             pt = gx.representative_point(); lon, lat = TO_LL.transform(pt.x, pt.y)
             row.update(lng=lon, lat=lat, geometry=shapely.to_wkb(shapely.transform(gx, lambda a: np.column_stack(TO_LL.transform(a[:, 0], a[:, 1])))))
