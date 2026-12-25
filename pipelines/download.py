@@ -2,6 +2,7 @@
 
 結果は Georef のワークフローが市区町村ごとに計算し、方法のバージョンごとのリリース
 （georef-v<VERSION>）に <city_code>.parquet と <city_code>.json として置く。
+cities.yml で version を指定した市区町村は、そのバージョンのリリースから取る。
 """
 
 import json
@@ -29,11 +30,11 @@ def cities() -> list[dict]:
 
 def download_results(repo: str | None = None) -> None:
     repo = repo or os.environ.get("GITHUB_REPOSITORY") or "queria-io/dataset-estimated-parcels"
-    tag = f"georef-v{version()}"
     (DATA / "parcel").mkdir(parents=True, exist_ok=True)
     rows = []
     for city in cities():
-        code = city["code"]
+        code, method = city["code"], city.get("version", version())
+        tag = f"georef-v{method}"
         base = f"https://github.com/{repo}/releases/download/{tag}/{code}"
         try:
             urllib.request.urlretrieve(f"{base}.parquet", DATA / "parcel" / f"{code}.parquet")
@@ -44,7 +45,7 @@ def download_results(repo: str | None = None) -> None:
         urllib.request.urlretrieve(f"{base}.json", DATA / f"{code}.json")
         lines = (DATA / f"{code}.json").read_text().splitlines()
         passes = {x["pass"]: x["metrics"] for x in map(json.loads, lines)}
-        rows.append(dict(city_code=code, city_name=city["name"], method_version=version(),
+        rows.append(dict(city_code=code, city_name=city["name"], method_version=method,
                          p2=passes["p2"], p4=passes["p4"]))
         logger.info("%s %s: %s", code, city["name"], passes["p4"])
     (DATA / "city.json").write_text(json.dumps(rows, ensure_ascii=False))
