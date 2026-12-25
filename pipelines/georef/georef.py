@@ -256,12 +256,13 @@ def reasons(w):
     # 計算した図郭は理由を、計算しなかった図郭は check の見込みを使う。見込みありなのに結果が無い図郭は、まわりに建物・道路が足りなかった
     sheet_reason = lambda k: why.get(k) or ("no_reference" if state.get(k) in ("ready", "few_buildings") else state.get(k, "no_start"))
     has = duckdb.sql(f"select count(*) from (describe select * from '{w}/p4.parquet') where column_name = 'level'").fetchall()[0][0]
-    rows = q(f"""select p.file, coalesce(s.sheet, 'none'), {'l.level' if has else 'null'},
+    far = json.loads(open(os.path.join(w, "metrics.jsonl")).read().splitlines()[-1])["metrics"]["anchors_far_blocks"]
+    rows = q(f"""select p.file, coalesce(s.sheet, 'none'), {f"case when l.overlap or list_contains({far}, l.block) then 'removed' else l.level end" if has else 'null'},
         regexp_matches(coalesce(p.chiban, ''), '^(道|水|長狭物|無地番)') from '{w}/p.parquet' p
       left join '{w}/sheet_fude.parquet' s using (file, fude_id)
       {f"left join '{w}/p4.parquet' l using (file, fude_id)" if has else ''}
       where p.lg is not null""")
-    label = lambda f, s, level, road: ("confident" if level in ("sheet", "block") else "estimate" if level == "estimate"
+    label = lambda f, s, level, road: ("confident" if level in ("sheet", "block") else level if level in ("estimate", "removed")
                                        else "not_land" if road else sheet_reason((f, s)))
     count, per = {}, {}
     for f, s, level, road in rows:
@@ -288,12 +289,14 @@ def truth(w):
     from shapely import wkb
     from core import TO_XY, apply, proj
     q = lambda sql: duckdb.sql(sql).fetchall()
+    far = json.loads(open(os.path.join(w, "metrics.jsonl")).read().splitlines()[-1])["metrics"]["anchors_far_blocks"]
     answer = {(f, i): TO_XY.transform(x, y) for f, i, x, y in q(f"select file, fude_id, lng, lat from '{w}/truth.parquet'")}
     if not answer:
         return None
     local = {(f, i): wkb.loads(bytes(g)).centroid.coords[0] for f, i, g in q(f"select file, fude_id, lg from '{w}/p.parquet' where lg is not null")}
     placed = [(l, (f, i), proj(wkb.loads(bytes(g)).centroid).coords[0])
-              for f, i, l, g in q(f"select file, fude_id, level, geometry from '{w}/p4.parquet' where geometry is not null")]
+              for f, i, l, g in q(f"""select file, fude_id, level, geometry from '{w}/p4.parquet'
+                where geometry is not null and not overlap and not list_contains({far}, block)""")]
     dist = lambda a, b: np.linalg.norm(np.asarray(a) - np.asarray(b), axis=-1)
 
     def accuracy(levels):

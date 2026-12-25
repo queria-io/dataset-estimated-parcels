@@ -7,8 +7,10 @@ cities:
     version: "5"
   - code: "13215"
     name: 国立市
+    version: "6"
   - code: "13219"
     name: 狛江市
     version: "5"
   - code: "21207"
     name: 美濃市
+    version: "6"
