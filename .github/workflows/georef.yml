@@ -57,7 +57,7 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 3
       matrix:
         include: ${{ fromJson(needs.plan.outputs.shards) }}
     steps:
@@ -83,7 +83,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 3
       matrix:
         city: ${{ fromJson(needs.plan.outputs.cities) }}
     steps:
