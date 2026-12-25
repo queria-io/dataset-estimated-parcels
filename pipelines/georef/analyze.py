@@ -3,6 +3,7 @@ import os, sys, pickle, numpy as np, duckdb, shapely, pyarrow as pa, pyarrow.par
 from shapely import wkb
 from core import *
 from align4 import MIN_ISJ
+import adjacent
 pk, city, out = sys.argv[1], sys.argv[2], sys.argv[3]
 # 次点との差の下限（図郭, 街区）。位置参照情報の点でも候補を比べられる図郭（点が MIN_ISJ 以上）は、点の無い図郭より小さくてよい
 TH = lambda r: (0.1, 0.15) if r['n_isj'] >= MIN_ISJ else (0.2, 0.2)
@@ -37,12 +38,16 @@ for r in res:
     for b in r['blocks']:
         b['nbuild'] = nbuild(b['p'], [gs[k] for k in np.where(b['mask'])[0]])
         b['conf'] = b['margin'] >= TH(b)[1] and b['nbuild'] >= MINB and scale_ok(b['p'])
+# 確信ありの図郭・街区と図面の上でつながった図郭（下の段の図郭も含む）は、同じ変換で置く
+adjacent.join(res, lambda r: [geo[(r['file'], i)] for i in r['ids']])
 meta = {(f, i): (o, ch, cb, g) for f, i, o, ch, cb, g in c.sql(f"select file, fude_id, oaza, chome, chiban, lg from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()}
 total = c.sql(f"select count(*) from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()[0][0]
 rows, polys, blk, at = [], [], [], []
 for si, r in enumerate(res):
     level = np.array(['none'] * len(r['ids']), dtype=object); P = [None] * len(r['ids']); M = np.zeros(len(r['ids'])); bid = np.full(len(r['ids']), -1)
-    if r['conf'] or r['estimate']:
+    if 'join' in r:
+        for k in range(len(r['ids'])): level[k], P[k], M[k], bid[k] = 'adjacent', r['join'], r['margin'], si * 1000
+    elif r['conf'] or r['estimate']:
         for k in range(len(r['ids'])): level[k], P[k], M[k], bid[k] = 'sheet' if r['conf'] else 'estimate', r['p'], r['margin'], si * 1000
     for bi, b in enumerate(r['blocks']):
         if b['conf']:
@@ -61,7 +66,7 @@ for si, r in enumerate(res):
         rows.append(row)
 lv = {}
 for r in rows: lv[r['level']] = lv.get(r['level'], 0) + 1
-print('parcels in sheets', len(rows), 'of', total, lv, 'confident share %.1f%%' % (100 * (lv.get('block', 0) + lv.get('sheet', 0)) / total))
+print('parcels in sheets', len(rows), 'of', total, lv, 'confident share %.1f%%' % (100 * sum(lv.get(k, 0) for k in ('block', 'sheet', 'adjacent')) / total))
 # 食い違い（確信ありの筆だけで測る）: 別の図郭・街区の確信ありの筆と 1m より深く重なる割合
 polys = np.array(polys, dtype=object); blk = np.array(blk)
 inner = shapely.buffer(polys, -1.0)

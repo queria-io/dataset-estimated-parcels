@@ -170,6 +170,7 @@ $G compare /tmp/before /tmp/after
 | スクリプト | 役割 |
 | --- | --- |
 | `georef.py` | 上のコマンド |
+| `calibrate.py` | 確信ありの線（次点との差の下限）を決めるときに、線の引き方ごとの採る筆の数と正しい割合を、地番図で答えの分かる図郭で出す |
 | `run.sh` | `georef.py run` を呼び、公開する形の Parquet・評価の JSON・図を出力ディレクトリに書く。`scripts/georef.sh` が使う |
 | `prepare.py` | 材料を集める |
 | `pass1.py`〜`pass4.py`・`coarse2_run.py` | 1〜4 周目の計算 |

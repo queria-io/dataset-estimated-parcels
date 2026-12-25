@@ -267,7 +267,7 @@ def reasons(w):
       left join '{w}/sheet_fude.parquet' s using (file, fude_id)
       {f"left join '{w}/p4.parquet' l using (file, fude_id)" if has else ''}
       where p.lg is not null""")
-    label = lambda f, s, level, road: ("confident" if level in ("sheet", "block") else level if level in ("estimate", "removed")
+    label = lambda f, s, level, road: ("confident" if level in ("sheet", "block", "adjacent") else level if level in ("estimate", "removed")
                                        else "not_land" if road else sheet_reason((f, s)))
     count, per = {}, {}
     for f, s, level, road in rows:
@@ -318,7 +318,7 @@ def truth(w):
     for r, uv, xy in sheets:
         t = top1.setdefault(r["reason"], dict(sheets=0, ok=0))
         t["sheets"] += 1; t["ok"] += err(r["p"], uv, xy) <= 5
-    return dict(confident=accuracy({"sheet", "block"}), estimate=accuracy({"estimate"}), sheets_checked=len(sheets),
+    return dict(confident=accuracy({"sheet", "block", "adjacent"}), adjacent=accuracy({"adjacent"}), estimate=accuracy({"estimate"}), sheets_checked=len(sheets),
                 start_within_100m=sum("p0" in r and err(r["p0"], uv, xy) < 100 for r, uv, xy in sheets), top1_by_reason=top1)
 
 
