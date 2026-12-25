@@ -39,7 +39,7 @@ jobs:
           have=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .id | xargs -I{} gh api --paginate "repos/$GITHUB_REPOSITORY/releases/{}/assets?per_page=100" --jq '.[].name' | jq -Rcs 'split("\n") | map(select(. != ""))')
           case "$CITY" in
             all) want="" ;;
-            "") want=$(yq '.cities[].code' cities.yml | xargs) ;;
+            "") want=$(yq '.cities[] | select(has("version") | not) | .code' cities.yml | xargs) ;;
             *) want="$CITY" ;;
           esac
           if [ "$CITY" = all ]; then plan=$(python3 pipelines/georef/georef.py plan --have "$have")

@@ -49,6 +49,8 @@ WHERE city_code = '13215';
 | `sheet`・`block` | `margin` が、図郭（`sheet`）で 0.1 以上、街区（`block`）で 0.15 以上（位置参照情報の点が 3 つ未満の図郭は、どちらも 0.2 以上）、置いた範囲に建物が 25 棟以上、図面の縮尺が 0.97〜1.06 |
 | `estimate` | 上を満たさない図郭で、`margin` が 0.1 以上、建物が 25 棟以上、縮尺が 0.97〜1.06、置いた位置が初めの置き方（手順 1 の町字・地番の点、手順 3〜5 の起点）から 30m 未満 |
 
+方法のバージョン 5 の市区町村（`cadastral_maps.parcel_evaluation_by_city` の `method_version` が 5）は、`margin` に位置参照情報の点を使わず、`sheet`・`block` の下限はどちらも 0.2 です。
+
 `estimate` の筆は外れることがあります。位置の精度が要る用途では `level` が `sheet` か `block` の筆だけを使ってください。
 
 ## 公開の基準
@@ -102,4 +104,4 @@ WHERE city_code = '13215';
 
 `cities.yml` に市区町村コードと名前を足して main に入れたあと、`scripts/georef.sh` を動かします。まだ結果の無い市区町村を計算し、公開の基準を満たした結果をリリース（`georef-v<バージョン>`）に置きます。`cities.yml` の全部の市区町村の結果がそろうと、データセットを作り直します。手元で回せないときは、GitHub Actions の Georef を手で動かしても同じことができます。Georef は大きい市区町村を図面で分けて並列に計算します（[位置合わせの手順](pipelines/georef/README.md)の「大きい市区町村を分けて回す」）。
 
-求め方を変えたときは `pipelines/georef/VERSION` を 1 つ上げます。`scripts/georef.sh` がすべての市区町村を新しい方法で計算し直します。PR には、変える前と後を同じ図面で比べた結果（`georef.py compare` が出す JSON）を書きます。
+求め方を変えたときは `pipelines/georef/VERSION` を 1 つ上げます。`scripts/georef.sh` が`cities.yml` の市区町村を新しい方法で計算し直します。新しい方法で確信ありの筆が減る市区町村や、公開の基準を満たさない市区町村は、`cities.yml` に `version` を書くと、前のバージョンの結果を使い続けます。どのバージョンの結果かは `cadastral_maps.parcel_evaluation_by_city` の `method_version` にあります。PR には、変える前と後を同じ図面で比べた結果（`georef.py compare` が出す JSON）を書きます。
