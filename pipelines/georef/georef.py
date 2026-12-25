@@ -39,11 +39,16 @@ def emit(d):
     return d
 
 
-def py(script, *args, cwd, log=None, env=None):
-    """このディレクトリのスクリプトを作業ディレクトリで動かす。log があれば出力をそこへ書く"""
+def py(script, *args, cwd, log=None, env=None, tries=1):
+    """このディレクトリのスクリプトを作業ディレクトリで動かす。log があれば出力をそこへ書く。失敗したら 1 分おいて tries 回まで試す"""
     cmd = [sys.executable, os.path.join(S, script), *map(str, args)]
-    out = open(os.path.join(cwd, log), "w") if log else subprocess.PIPE
-    r = subprocess.run(cmd, cwd=cwd, env={**os.environ, **(env or {})}, stdout=out, stderr=subprocess.STDOUT, text=True)
+    for k in range(tries):
+        out = open(os.path.join(cwd, log), "w") if log else subprocess.PIPE
+        r = subprocess.run(cmd, cwd=cwd, env={**os.environ, **(env or {})}, stdout=out, stderr=subprocess.STDOUT, text=True)
+        if not r.returncode or k == tries - 1:
+            break
+        say(f"{script}: failed, retry {k + 1}")
+        time.sleep(60)
     if r.returncode:
         tail = open(os.path.join(cwd, log)).read()[-1500:] if log else r.stdout[-1500:]
         emit(dict(error=f"{script} failed", log=log and os.path.join(cwd, log), tail=tail))
@@ -68,7 +73,7 @@ def prepare(city, w):
     os.makedirs(w, exist_ok=True)
     if not all(os.path.exists(os.path.join(w, f)) for f in MATERIALS):
         say(f"{city}: 材料を集める")
-        py("prepare.py", city, cwd=w, log="prepare.log")
+        py("prepare.py", city, cwd=w, log="prepare.log", tries=3)  # 配布元が混むと一時的に失敗する
     if not os.path.exists(os.path.join(w, "truth.parquet")):
         cwd = os.getcwd(); os.chdir(w)
         c = connect()
