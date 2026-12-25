@@ -35,7 +35,7 @@ for r in res:
         b['conf'] = b['margin'] >= TH(b)[1] and b['nbuild'] >= MINB and scale_ok(b['p'])
 meta = {(f, i): (o, ch, cb, g) for f, i, o, ch, cb, g in c.sql(f"select file, fude_id, oaza, chome, chiban, lg from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()}
 total = c.sql(f"select count(*) from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()[0][0]
-rows, polys, blk = [], [], []
+rows, polys, blk, at = [], [], [], []
 for si, r in enumerate(res):
     level = np.array(['none'] * len(r['ids']), dtype=object); P = [None] * len(r['ids']); M = np.zeros(len(r['ids'])); bid = np.full(len(r['ids']), -1)
     if r['conf'] or r['estimate']:
@@ -46,14 +46,14 @@ for si, r in enumerate(res):
     for k, fid in enumerate(r['ids']):
         o, ch, cb, g = meta[(r['file'], fid)]
         g = wkb.loads(bytes(g))
-        row = dict(file=r['file'], fude_id=fid, sheet=r['sheet'], oaza=o, chome=ch, chiban=cb, level=level[k], margin=float(M[k]), lng=None, lat=None, geometry=None)
+        row = dict(file=r['file'], fude_id=fid, sheet=r['sheet'], oaza=o, chome=ch, chiban=cb, level=level[k], margin=float(M[k]),
+                   block=int(bid[k]), overlap=False, lng=None, lat=None, geometry=None)
         if P[k] is not None:
             gx = shapely.transform(g, lambda a: apply(P[k], a))
             pt = gx.representative_point(); lon, lat = TO_LL.transform(pt.x, pt.y)
             row.update(lng=lon, lat=lat, geometry=shapely.to_wkb(shapely.transform(gx, lambda a: np.column_stack(TO_LL.transform(a[:, 0], a[:, 1])))))
-            if level[k] != 'estimate': polys.append(gx); blk.append(bid[k])
+            if level[k] != 'estimate': polys.append(gx); blk.append(bid[k]); at.append(len(rows))
         rows.append(row)
-pq.write_table(pa.Table.from_pylist(rows), out)
 lv = {}
 for r in rows: lv[r['level']] = lv.get(r['level'], 0) + 1
 print('parcels in sheets', len(rows), 'of', total, lv, 'confident share %.1f%%' % (100 * (lv.get('block', 0) + lv.get('sheet', 0)) / total))
@@ -68,6 +68,9 @@ inter = shapely.area(shapely.intersection(inner[a_idx[m]], polys[b_idx[m]]))
 np.add.at(ov, a_idx[m], inter)
 area = shapely.area(polys)
 bad = ov / np.maximum(area, 1) > 0.2
+# 重なった筆には印を付ける（block は置き方が同じ筆のまとまりの番号）。公開する形にするとき export.py が除く
+for i in np.where(bad)[0]: rows[at[i]]['overlap'] = True
+pq.write_table(pa.Table.from_pylist(rows), out)
 print('confident parcels overlapping another block by >20%% of area: %d of %d (%.1f%%)' % (bad.sum(), len(polys), 100 * bad.mean()))
 # 公共座標の筆との重なり
 pub = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"select g from 'p.parquet' where city_code='{city}' and g is not null").fetchall()], dtype=object)
