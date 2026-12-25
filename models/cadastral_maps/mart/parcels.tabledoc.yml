@@ -19,38 +19,80 @@ primary_key: [file, parcel_id]
 sources: [moj, optimal_bvmap, isj, estat, abr, reinfolib]
 columns:
   - name: city_code
-    title: 市区町村コード（5 桁）
-    description: 法務省の地図の市区町村コード（検査数字なし）。政令市は区
+    title:
+      ja: 市区町村コード（5 桁）
+      en: Municipality code (5 digits)
+    description:
+      ja: 法務省の地図の市区町村コード（検査数字なし）。政令市は区
+      en: Municipality code of the Ministry of Justice map (without check digit). Wards for designated cities
     dimension: categorical
     entity: city
   - name: file
-    title: 図面のファイル名
-    description: 法務省の地図の XML ファイル名
+    title:
+      ja: 図面のファイル名
+      en: Drawing file name
+    description:
+      ja: 法務省の地図の XML ファイル名
+      en: Name of the Ministry of Justice map XML file
   - name: parcel_id
-    title: 筆 ID
-    description: 図面のファイルの中で筆を示す ID
+    title:
+      ja: 筆 ID
+      en: Parcel ID
+    description:
+      ja: 図面のファイルの中で筆を示す ID
+      en: ID identifying a parcel within the map file
   - name: sheet
-    title: 図郭
-    description: 筆が載る図郭（図面 1 枚）。ファイル名・地図番号・ファイルの中の順番を連結したもの
+    title:
+      ja: 図郭
+      en: Map sheet
+    description:
+      ja: 筆が載る図郭（図面 1 枚）。ファイル名・地図番号・ファイルの中の順番を連結したもの
+      en: Map sheet (one drawing) on which the parcel appears. Concatenation of the file name, map number and order within the file
   - name: larger_section_town
-    title: 大字
+    title:
+      ja: 大字
+      en: Oaza
   - name: chome
-    title: 丁目
+    title:
+      ja: 丁目
+      en: Chome
   - name: land_number
-    title: 地番
+    title:
+      ja: 地番
+      en: Lot number
   - name: level
-    title: 確かさの段
-    description: sheet は図郭ごと、block は街区ごとに合わせ、確信の条件を満たした筆。estimate は確信の条件を満たさないが、下の段の条件を満たした図郭の筆。条件は README の「確かさの決め方」
+    title:
+      ja: 確かさの段
+      en: Certainty level
+    description:
+      ja: sheet は図郭ごと、block は街区ごとに合わせ、確信の条件を満たした筆。estimate は確信の条件を満たさないが、下の段の条件を満たした図郭の筆。条件は README の「確かさの決め方」
+      en: Parcels matched by map sheet for sheet and by city block for block that satisfy the confidence conditions. estimate is for parcels in map sheets that do not satisfy the confidence conditions but satisfy the lower-tier conditions. See "確かさの決め方" (how certainty is determined) in the README for the conditions
     dimension: categorical
   - name: margin
-    title: 確かさ
-    description: 建物が 1 つの筆に収まる割合と位置参照情報の点とのずれから決めた点数の、いちばん良い置き方と 5m より離れた次点の置き方の差。sheet は 0.1 以上、block は 0.15 以上（点が 3 つ未満の図郭は、どちらも 0.2 以上）、estimate は 0.1 以上
+    title:
+      ja: 確かさ
+      en: Certainty
+    description:
+      ja: 建物が 1 つの筆に収まる割合と位置参照情報の点とのずれから決めた点数の、いちばん良い置き方と 5m より離れた次点の置き方の差。sheet は 0.1 以上、block は 0.15 以上（点が 3 つ未満の図郭は、どちらも 0.2 以上）、estimate は 0.1 以上
+      en: Difference in score, determined from the share of buildings falling within a single parcel and the offset from Position Reference Information points, between the best placement and the next-best placement more than 5m away. sheet is 0.1 or more, block is 0.15 or more (both 0.2 or more for map sheets with fewer than 3 points), estimate is 0.1 or more
   - name: longitude
-    title: 経度
-    description: 推定した形の内側に取った代表点
+    title:
+      ja: 経度
+      en: Longitude
+    description:
+      ja: 推定した形の内側に取った代表点
+      en: Representative point taken inside the estimated shape
   - name: latitude
-    title: 緯度
-    description: 推定した形の内側に取った代表点
+    title:
+      ja: 緯度
+      en: Latitude
+    description:
+      ja: 推定した形の内側に取った代表点
+      en: Representative point taken inside the estimated shape
   - name: geometry
-    title: 形
-    description: 推定した筆の形（経緯度、JGD2011）
+    title:
+      ja: 形
+      en: Shape
+    description:
+      ja: 推定した筆の形（経緯度、JGD2011）
+      en: Estimated parcel shape (longitude/latitude, JGD2011)

@@ -15,36 +15,74 @@ primary_key: [city_code]
 sources: [moj, reinfolib]
 columns:
   - name: city_code
-    title: 市区町村コード（5 桁）
+    title:
+      ja: 市区町村コード（5 桁）
+      en: Municipality code (5 digits)
     dimension: categorical
     entity: city
   - name: city_and_county
-    title: 市区町村名
+    title:
+      ja: 市区町村名
+      en: Municipality name
   - name: method_version
-    title: 求め方のバージョン
-    description: pipelines/georef/VERSION の値
+    title:
+      ja: 求め方のバージョン
+      en: Version of the calculation method
+    description:
+      ja: pipelines/georef/VERSION の値
+      en: Value of pipelines/georef/VERSION
   - name: local_parcels
-    title: 任意座標系の筆の数
+    title:
+      ja: 任意座標系の筆の数
+      en: Number of parcels in arbitrary coordinate systems
   - name: confident_parcels
-    title: 確信ありの筆の数
-    description: parcels の level が sheet か block の筆の数
+    title:
+      ja: 確信ありの筆の数
+      en: Number of parcels marked as confident
+    description:
+      ja: parcels の level が sheet か block の筆の数
+      en: Number of parcels whose level in parcels is sheet or block
   - name: estimate_parcels
-    title: 下の段の筆の数
-    description: parcels の level が estimate の筆の数
+    title:
+      ja: 下の段の筆の数
+      en: Number of parcels in the lower row
+    description:
+      ja: parcels の level が estimate の筆の数
+      en: Number of parcels whose level in parcels is estimate
   - name: share
-    title: 確信ありの割合
+    title:
+      ja: 確信ありの割合
+      en: Share marked as confident
     description: confident_parcels / local_parcels
   - name: overlap
-    title: 重なりの割合
-    description: 確信ありの筆のうち、別の図郭・街区の確信ありの筆と面積の 20% 以上重なる割合
+    title:
+      ja: 重なりの割合
+      en: Overlap ratio
+    description:
+      ja: 確信ありの筆のうち、別の図郭・街区の確信ありの筆と面積の 20% 以上重なる割合
+      en: Share of parcels with confirmed confidence whose area overlaps 20% or more with a parcel with confirmed confidence in another map sheet or block
   - name: anchors_hit_before_seed
-    title: 地番が一致した地点の数（起点に使う前）
-    description: 手順 1〜3 の結果で、確信ありの筆に地番が一致した地価公示・地価調査の地点の数
+    title:
+      ja: 地番が一致した地点の数（起点に使う前）
+      en: Number of points with matching lot numbers (before use as anchor points)
+    description:
+      ja: 手順 1〜3 の結果で、確信ありの筆に地番が一致した地価公示・地価調査の地点の数
+      en: Number of Land Market Value Publication and Prefectural Land Price Survey points whose lot numbers matched the parcels with confirmed matches from the results of steps 1~3
   - name: anchors_5m_before_seed
-    title: 5m 以内の地点の数（起点に使う前）
+    title:
+      ja: 5m 以内の地点の数（起点に使う前）
+      en: Number of points within 5m (before use as origin)
   - name: anchors_hit
-    title: 地番が一致した地点の数
-    description: 確信ありの筆に地番が一致した地価公示・地価調査の地点の数
+    title:
+      ja: 地番が一致した地点の数
+      en: Number of points with matching lot numbers
+    description:
+      ja: 確信ありの筆に地番が一致した地価公示・地価調査の地点の数
+      en: Number of land price publication and prefectural land price survey points whose lot number matched a parcel with confirmed confidence
   - name: anchors_5m
-    title: 5m 以内の地点の数
-    description: そのうち、地点が筆の中か筆から 5m 以内にある数
+    title:
+      ja: 5m 以内の地点の数
+      en: Number of points within 5m
+    description:
+      ja: そのうち、地点が筆の中か筆から 5m 以内にある数
+      en: Of those, the number whose point is inside a parcel or within 5m of a parcel
