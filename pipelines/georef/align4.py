@@ -1,6 +1,7 @@
 """図郭 1 枚を合わせ、信頼度（別の位置の次点との差）も返す。"""
 import numpy as np
 from core import fit_similarity, inverse, apply
+from scipy import ndimage
 from align2 import transform_local
 import align3
 
@@ -8,15 +9,45 @@ W_ISJ = 0.003  # 位置参照情報の点とのずれ 1m を、建物の割合�
 MIN_ISJ = 3  # 図郭にこれだけ点があるときだけ使う
 
 
+def grid(r, step):
+    d = np.arange(-r, r + step / 2, step)
+    return np.array([(x, y) for x in d for y in d])
+
+
+def best_shift(spr, F, bb, cen, qs, shifts):
+    """縮尺と回転の組 qs ごとに、shifts の中でいちばん割合の高いずらしを (割合, 変換) で返す"""
+    for s, th in qs:
+        v = spr.many(F, transform_local(bb, cen, s, th, 0, 0), shifts)
+        k = int(np.argmax(v))
+        yield v[k], np.array([s, th, *shifts[k]])
+
+
+def near_start(F, bb, own, cen, n=2):
+    """初めの置き方のまわり 12m を、建物の割合で直に探した上位 n 個。
+    道路と建物の境界からの距離で出す候補（align3.candidates）には、初めの置き方が正しくても入らないことがある"""
+    found = best_shift(align3.SPR(own), F, bb, cen, [(1, th) for th in np.deg2rad([-4, -2, 0, 2, 4])], grid(12, 1.5))
+    return [q for _, q in sorted(found, key=lambda x: -x[0])[:n]]
+
+
+def rough_polish(F, bb, own, cen, q, most=80):
+    """候補を、図郭の中の建物（most 棟まで間引く）で、ずらし 3m・回転 0.9 度・縮尺 1.2% の範囲で粗く磨く"""
+    inside = np.unique(own[ndimage.map_coordinates(F.dom, F.idx(transform_local(bb, cen, *q)), order=0, cval=0) > 0])
+    if not len(inside): return 0.0, q
+    m = np.isin(own, inside[np.unique(np.linspace(0, len(inside) - 1, most).astype(int))])
+    qs = [(s, th) for s in q[0] + np.linspace(-0.012, 0.012, 3) for th in q[1] + np.linspace(-0.015, 0.015, 5)]
+    return max(best_shift(align3.SPR(own[m]), F, bb[m], cen, qs, q[2:] + grid(3, 1)), key=lambda x: x[0])
+
+
 def align_sheet(F, frame, rxy, bxy, bown, p0, uv_check, scales=np.linspace(0.94, 1.06, 5), thetas=np.deg2rad(np.arange(-10.5, 10.6, 1.5)), maxt=100):
     """p0 から探した候補（建物が 1 つの筆に収まる割合, 変換, 初めの置き方）を返す。"""
     rb, bb = inverse(p0, rxy), inverse(p0, bxy)
     cen = np.array(frame.centroid.coords[0])
-    cs = align3.candidates(F, frame, rb, bb, cen, scales, thetas, maxt=maxt, k=8)
-    spr = align3.SPR(bown)
+    cs = [np.array(c[1:]) for c in align3.candidates(F, frame, rb, bb, cen, scales, thetas, maxt=maxt, k=30)] + near_start(F, bb, bown, cen)
+    # 候補はすべて粗く磨いて並べ、上位だけを細かく磨く
+    rough = sorted((rough_polish(F, bb, bown, cen, q) for q in cs), key=lambda x: -x[0])[:5]
     out = []
-    for c in cs[:5]:
-        v, q = align3.polish(F, rb, bb, bown, cen, np.array(c[1:]))
+    for _, q in rough:
+        v, q = align3.polish(F, rb, bb, bown, cen, q)
         out.append((v, fit_similarity(transform_local(np.vstack([rb, bb]), cen, *q), np.vstack([rxy, bxy])), p0))
     return out
 
