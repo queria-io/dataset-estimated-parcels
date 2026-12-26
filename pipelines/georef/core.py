@@ -1,13 +1,22 @@
 """任意座標系の図面を、町丁目の境界と建物の外形に合わせて実座標へ置く。"""
-import functools, re
+import functools, json, os, re
 import numpy as np, duckdb, shapely
 from shapely import wkb
 from shapely.ops import unary_union
 from pyproj import Transformer
 from scipy import ndimage, optimize
 
-TO_XY = Transformer.from_crs(4326, 6677, always_xy=True)  # JGD2011 平面直角 9 系
-TO_LL = Transformer.from_crs(6677, 4326, always_xy=True)
+
+def use_plane(w='.'):
+    """計算に使う平面を、市区町村の真ん中（prepare.py が書く plane.json）を原点にした横メルカトルにする。
+    遠い原点の平面では、図面の北と平面の北が何度もずれ、縮尺も変わる"""
+    global TO_XY, TO_LL
+    lon, lat = json.load(open(os.path.join(w, 'plane.json')))
+    plane = f'+proj=tmerc +lon_0={lon} +lat_0={lat} +k=1 +ellps=GRS80 +units=m'
+    TO_XY, TO_LL = Transformer.from_crs(4326, plane, always_xy=True), Transformer.from_crs(plane, 4326, always_xy=True)
+
+
+if os.path.exists('plane.json'): use_plane()
 KAN = dict(zip("１２３４５６７８９", "一二三四五六七八九"))
 RES = 0.5  # ラスタの解像度 (m)
 

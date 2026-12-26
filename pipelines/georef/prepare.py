@@ -41,6 +41,8 @@ if not done('town.parquet'):
 if not done('sa.parquet'):
     c.sql(f"copy (select key_code, city_code, area_name, st_aswkb(geometry) g from e.boundary.small_area_boundaries where prefecture_code = '{pref}') to 'sa.parquet'")
 x0, y0, x1, y1 = c.sql(f"select min(st_xmin(st_geomfromwkb(g))), min(st_ymin(st_geomfromwkb(g))), max(st_xmax(st_geomfromwkb(g))), max(st_ymax(st_geomfromwkb(g))) from 'sa.parquet' where key_code like '{city}%'").fetchall()[0]
+# 計算に使う平面の原点（経度・緯度）。分けて計算しても同じ平面になるように、0.5 度に丸める
+json.dump([round(x0 + x1) / 2, round(y0 + y1) / 2], open('plane.json', 'w'))
 x0, y0, x1, y1 = x0 - 0.02, y0 - 0.02, x1 + 0.02, y1 + 0.02  # 市境の外 2km ほども含める
 # 国土地理院の建物と道路は、ズームレベル 16 のタイルごとに切ってある。範囲にかかるタイルの行を取る
 N = 2 ** 16

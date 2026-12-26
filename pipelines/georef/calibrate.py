@@ -7,6 +7,7 @@ rule の margin は次点との点数の差、z は margin × √建物の数（
 """
 import sys, os, glob, pickle, numpy as np, duckdb, shapely
 from shapely import wkb
+import core
 from core import *
 import align4
 
@@ -16,8 +17,9 @@ SCALE = (0.97, 1.06)
 def units(w):
     """答えのある筆が 5 つ以上ある図郭・街区ごとに、候補の点数・点とのずれ・誤差・建物の数を返す"""
     q = lambda sql: duckdb.sql(sql).fetchall()
+    core.use_plane(w)
     BC = np.array([proj(wkb.loads(bytes(g))).centroid.coords[0] for (g,) in q(f"select g from '{w}/b.parquet'")])
-    ans = {(f, i): TO_XY.transform(x, y) for f, i, x, y in q(f"select file, fude_id, lng, lat from '{w}/truth.parquet'")}
+    ans = {(f, i): core.TO_XY.transform(x, y) for f, i, x, y in q(f"select file, fude_id, lng, lat from '{w}/truth.parquet'")}
     geo = {(f, i): wkb.loads(bytes(g)) for f, i, g in q(f"select file, fude_id, lg from '{w}/p.parquet' where lg is not null")}
     whole = f'{w}/p1.pkl'
     res = pickle.load(open(whole, 'rb')) if os.path.exists(whole) else [pickle.load(open(f, 'rb')) for f in glob.glob(f'{whole}.d/*.pkl')]

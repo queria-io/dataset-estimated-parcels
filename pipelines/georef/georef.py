@@ -21,7 +21,7 @@ from gate import judge
 S = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("WORK", os.path.expanduser("~/.cache/estimated-parcels/work"))
 MATERIALS = ["p.parquet", "town.parquet", "sa.parquet", "b.parquet", "r.parquet", "isj.parquet",
-             "sheet.parquet", "sheet_fude.parquet", "anchors.json"]
+             "sheet.parquet", "sheet_fude.parquet", "anchors.json", "plane.json"]
 PASSES = ["p1", "p2", "p3", "p4"]
 MIN_BUILDINGS = 25  # analyze.py の MINB と同じ
 TRUTH = "municipal_chibanzu"  # 自治体の地番図と筆 ID で対応が付いた区画（Queria の公開データセット）
@@ -292,6 +292,8 @@ def truth(w):
     sys.path.insert(0, S)
     import duckdb, numpy as np
     from shapely import wkb
+    import core
+    core.use_plane(w)
     from core import TO_XY, apply, proj
     q = lambda sql: duckdb.sql(sql).fetchall()
     far = json.loads(open(os.path.join(w, "metrics.jsonl")).read().splitlines()[-1])["metrics"]["anchors_far_blocks"]
