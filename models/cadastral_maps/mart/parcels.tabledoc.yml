@@ -9,6 +9,7 @@ description:
     - 合わせた結果が確かな図郭・街区の筆（level が sheet・block・adjacent）と、それより確かさの低い図郭の筆（level が estimate）を収録します。同じ市区町村の残りの筆は収録しません
     - 位置は推定で、登記の境界を示すものではありません。筆の形には公図のゆがみが残ります
     - 方法のバージョン 10 からは、level が sheet・block・adjacent の筆を、建物が筆に収まるように、図郭・街区ごとのアフィン変換で最大 3m 直しています
+    - 方法のバージョン 11 からは、確信ありの図郭・街区のうち地番の点から離れたものを、道路と隣の筆も使って見直し、ほかの置き方と差がつかないものを外しています。差がつかなかった図郭のうち、同じ見直しで置き方が 1 つに決まったものを level が sheet の筆として加えています
     - file と parcel_id で、moj.chizu.parcel の同じ筆と結合できます
   en: |-
     Parcels of drawings with an arbitrary coordinate system, placed in latitude and longitude by fitting them to building outlines and roads. Each row is one parcel.
@@ -16,6 +17,7 @@ description:
     - It contains parcels of sheets and blocks whose fit is reliable (level is sheet, block or adjacent), and parcels of sheets with lower confidence (level is estimate). The remaining parcels of the same city are not included
     - Positions are estimates and do not show registered boundaries. Distortion of the original public maps remains in the parcel shapes
     - From method version 10, parcels whose level is sheet, block or adjacent are adjusted by up to 3 m with an affine transformation per sheet or block, so that buildings fit within parcels
+    - From method version 11, reliable sheets and blocks that are far from the lot number points are rechecked using roads and neighboring parcels, and those that cannot be distinguished from other placements are removed. Sheets that were undecided are added with level sheet when the same recheck settles on one placement
     - A parcel can be joined with the same parcel in moj.chizu.parcel by file and parcel_id
 primary_key: [file, parcel_id]
 sources: [moj, optimal_bvmap, isj, estat, abr, reinfolib]
@@ -78,8 +80,8 @@ columns:
       ja: 確かさ
       en: Certainty
     description:
-      ja: 建物が 1 つの筆に収まる割合と位置参照情報の点とのずれから決めた点数の、いちばん良い置き方と 5m より離れた次点の置き方の差。sheet は 0.1 以上、block は 0.15 以上（点が 3 つ未満の図郭は、どちらも 0.2 以上）、estimate は 0.1 以上。adjacent は、その図郭を単独で合わせたときの値で、下限は無い
-      en: Difference between the best placement and the runner-up more than 5m away, in the score based on the share of buildings that fit within a single parcel and the offset from the location reference points. At least 0.1 for sheet and at least 0.15 for block (at least 0.2 for both when the map sheet has fewer than 3 points), and at least 0.1 for estimate. For adjacent, the value when the map sheet is aligned on its own, with no lower limit
+      ja: 建物が 1 つの筆に収まる割合と位置参照情報の点とのずれから決めた点数の、いちばん良い置き方と 5m より離れた次点の置き方の差。sheet は 0.1 以上、block は 0.15 以上（点が 3 つ未満の図郭は、どちらも 0.2 以上）、estimate は 0.1 以上。adjacent は、その図郭を単独で合わせたときの値で、下限は無い。方法のバージョン 11 からの見直しで加えた図郭と外した図郭は、道路と隣の筆も入れた点数の差で、見直しで加えた図郭（sheet）は 0.12 以上
+      en: Difference between the best placement and the runner-up more than 5m away, in the score based on the share of buildings that fit within a single parcel and the offset from the location reference points. At least 0.1 for sheet and at least 0.15 for block (at least 0.2 for both when the map sheet has fewer than 3 points), and at least 0.1 for estimate. For adjacent, the value when the map sheet is aligned on its own, with no lower limit. For sheets added or removed by the recheck introduced in method version 11, the difference in the score that also uses roads and neighboring parcels (at least 0.12 for sheets added by the recheck)
   - name: crosses_building
     title:
       ja: 境が建物を切る

@@ -23,28 +23,37 @@ def join(res, geoms_of, steps=8):
     fits = {}             # 図面ごとの、建物に合わせて決めた (図郭, 変換)
     def add(file, geoms, p, origin):
         seeds.setdefault(file, []).append((shapely.union_all(geoms), p, origin)); done.append(placed(p, geoms))
-    free = []
-    for r in res:
-        r.pop('join', None)  # 前の周の結果に付いたもの
-        gs = np.array(geoms_of(r), dtype=object)
-        own = [(gs, r['p'])] if r['conf'] else [(gs[b['mask']], b['p']) for b in r['blocks'] if b['conf']]
-        for g, p in own: add(r['file'], g, p, r['sheet']); fits.setdefault(r['file'], []).append((r['sheet'], p))
-        if not own: free.append((r, gs, shapely.union_all(gs)))
+    def start(r, geoms, p):
+        add(r['file'], geoms, p, r['sheet']); fits.setdefault(r['file'], []).append((r['sheet'], p))
     def agree(file, u, p, origin):
         at = shapely.get_coordinates(u.centroid)
         return any(o != origin and np.linalg.norm(apply(q, at) - apply(p, at)) <= AGREE for o, q in fits[file])
-    for _ in range(steps):
-        if not done: return
-        tree = shapely.STRtree(np.concatenate(done)); new, rest = [], []
-        for r, gs, u in free:
-            gap, k = min(((shapely.distance(u, s[0]), k) for k, s in enumerate(seeds.get(r['file'], []))), default=(np.inf, 0))
-            if gap <= TOUCH:
-                s, p, origin = seeds[r['file']][k]
-                if shapely.length(shapely.intersection(u.boundary, s.buffer(TOUCH))) >= CONTACT * u.length and agree(r['file'], u, p, origin):
-                    gx = placed(p, gs); a, b = tree.query(shapely.buffer(gx, -1), predicate='intersects')
-                    over = shapely.area(shapely.intersection(shapely.buffer(gx[a], -1), tree.geometries[b])).sum() / max(shapely.area(gx).sum(), 1)
-                    if over < OVERLAP: r['join'] = p; new.append((r, gs, origin)); continue
-            rest.append((r, gs, u))
-        if not new: return
-        for r, gs, origin in new: add(r['file'], gs, r['join'], origin)
-        free = rest
+    def spread(free):
+        for _ in range(steps):
+            if not done: return free
+            tree = shapely.STRtree(np.concatenate(done)); new, rest = [], []
+            for r, gs, u in free:
+                gap, k = min(((shapely.distance(u, s[0]), k) for k, s in enumerate(seeds.get(r['file'], []))), default=(np.inf, 0))
+                if gap <= TOUCH:
+                    s, p, origin = seeds[r['file']][k]
+                    if shapely.length(shapely.intersection(u.boundary, s.buffer(TOUCH))) >= CONTACT * u.length and agree(r['file'], u, p, origin):
+                        gx = placed(p, gs); a, b = tree.query(shapely.buffer(gx, -1), predicate='intersects')
+                        over = shapely.area(shapely.intersection(shapely.buffer(gx[a], -1), tree.geometries[b])).sum() / max(shapely.area(gx).sum(), 1)
+                        if over < OVERLAP: r['join'] = p; new.append((r, gs, origin)); continue
+                rest.append((r, gs, u))
+            if not new: return free
+            for r, gs, origin in new: add(r['file'], gs, r['join'], origin)
+            free = rest
+        return free
+    free, late = [], []  # late は recheck.py が足した図郭。前からの図郭のつながりを変えないように、あとから加える
+    for r in res:
+        r.pop('join', None)  # 前の周の結果に付いたもの
+        gs = np.array(geoms_of(r), dtype=object); added = r['conf'] and r.get('sure', False)
+        own = [(gs, r['p'])] if r['conf'] and not added else [(gs[b['mask']], b['p']) for b in r['blocks'] if b['conf']]
+        for g, p in own: start(r, g, p)
+        if added: late.append((r, gs))
+        elif not own: free.append((r, gs, shapely.union_all(gs)))
+    free = spread(free)
+    if late:
+        for r, gs in late: start(r, gs, r['p'])
+        spread(free)
