@@ -9,6 +9,9 @@ on:
       city:
         description: 市区町村コード（5 桁、空白区切りで複数）。空なら cities.yml のうち結果の無いもの。all は pipelines/georef/targets.csv の全部
         required: false
+      parts_run:
+        description: 分けた計算の結果を使い回す実行の番号（3 日以内のもの）。渡すと計算を飛ばし、まとめだけをやり直す
+        required: false
 
 concurrency:
   group: georef
@@ -51,7 +54,7 @@ jobs:
 
   run:
     needs: plan
-    if: needs.plan.outputs.cities != '[]'
+    if: needs.plan.outputs.cities != '[]' && inputs.parts_run == ''
     runs-on: ubuntu-latest
     # 筆 6 万で 4 並列 2 時間ほど
     timeout-minutes: 350
@@ -95,6 +98,8 @@ jobs:
           pattern: parts-${{ matrix.city }}-*
           path: parts
           merge-multiple: true
+          run-id: ${{ inputs.parts_run || github.run_id }}
+          github-token: ${{ github.token }}
       - run: uv run --no-sync python pipelines/georef/georef.py merge ${{ matrix.city }} --parts parts --work work --out out
       - env:
           GH_TOKEN: ${{ github.token }}
