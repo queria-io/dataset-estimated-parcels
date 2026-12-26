@@ -60,7 +60,7 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 8
       matrix:
         include: ${{ fromJson(needs.plan.outputs.shards) }}
     steps:
@@ -81,13 +81,13 @@ jobs:
   # 分けて回した結果を市区町村ごとにまとめ、評価の数字をリリースに置く。公開の基準を満たした市区町村は筆と図も置く
   merge:
     needs: [plan, run]
-    if: always() && needs.plan.result == 'success' && needs.plan.outputs.cities != '[]'
+    if: "!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.cities != '[]'"
     runs-on: ubuntu-latest
     # 4 周目のあとの見直しに、筆 100 万の市区町村で 4 並列 3 時間ほど
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 8
       matrix:
         city: ${{ fromJson(needs.plan.outputs.cities) }}
     steps:
@@ -113,7 +113,7 @@ jobs:
   # データセットの作り直しは、cities.yml の市区町村を回したとき（city が空）だけ呼ぶ
   apply:
     needs: [plan, merge]
-    if: always() && needs.plan.result == 'success' && inputs.city == ''
+    if: "!cancelled() && needs.plan.result == 'success' && inputs.city == ''"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
