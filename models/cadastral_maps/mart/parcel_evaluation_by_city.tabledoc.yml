@@ -27,7 +27,7 @@ columns:
     title: 任意座標系の筆の数
   - name: confident_parcels
     title: 確信ありの筆の数
-    description: parcels の level が sheet か block の筆の数
+    description: parcels の level が sheet・block・adjacent の筆の数
   - name: estimate_parcels
     title: 下の段の筆の数
     description: parcels の level が estimate の筆の数
