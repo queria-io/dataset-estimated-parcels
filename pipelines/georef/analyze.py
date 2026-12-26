@@ -1,9 +1,13 @@
-"""合わせた結果を筆ごとにまとめ、食い違いを検査する。"""
+"""合わせた結果を筆ごとにまとめ、食い違いを検査する。
+
+使い方: python analyze.py <周の結果 .pkl> <city_code> <出力 .parquet> [adjust]
+adjust を付けると（4 周目）、公開する確信ありの筆の形を adjust.py で直す。level・margin・hold は直す前の形で決める
+"""
 import os, sys, pickle, numpy as np, duckdb, shapely, pyarrow as pa, pyarrow.parquet as pq
 from shapely import wkb
 from core import *
 from align4 import MIN_ISJ
-import adjacent, fit
+import adjacent, adjust, fit
 pk, city, out = sys.argv[1], sys.argv[2], sys.argv[3]
 # 次点との差の下限（図郭, 街区）。位置参照情報の点でも候補を比べられる図郭（点が MIN_ISJ 以上）は、点の無い図郭より小さくてよい
 TH = lambda r: (0.1, 0.15) if r['n_isj'] >= MIN_ISJ else (0.2, 0.2)
@@ -22,6 +26,10 @@ def area_only(g):
     """面の部分だけにする。形を直したときに線や点が混ざった筆（GeometryCollection）がある"""
     if g.geom_type != 'GeometryCollection': return g
     return shapely.union_all([x for x in g.geoms if x.geom_type in ('Polygon', 'MultiPolygon')])
+def lonlat(gx):
+    """平面直角座標の形を、出力する列（代表点と形、経緯度）にする"""
+    pt = gx.representative_point(); lon, lat = TO_LL.transform(pt.x, pt.y)
+    return dict(lng=lon, lat=lat, geometry=shapely.to_wkb(shapely.transform(gx, lambda a: np.column_stack(TO_LL.transform(a[:, 0], a[:, 1])))))
 def nbuild(p, gs):
     hull = shapely.transform(shapely.convex_hull(shapely.union_all(list(gs))), lambda a: apply(p, a))
     return int(shapely.contains_xy(hull, BC[:, 0], BC[:, 1]).sum())
@@ -61,8 +69,7 @@ for si, r in enumerate(res):
         if g.is_empty: row['level'] = 'none'
         elif P[k] is not None:
             gx = shapely.transform(g, lambda a: apply(P[k], a))
-            pt = gx.representative_point(); lon, lat = TO_LL.transform(pt.x, pt.y)
-            row.update(lng=lon, lat=lat, geometry=shapely.to_wkb(shapely.transform(gx, lambda a: np.column_stack(TO_LL.transform(a[:, 0], a[:, 1])))))
+            row.update(lonlat(gx))
             placed.append(gx); where.append(len(rows))
             if level[k] != 'estimate': polys.append(gx); blk.append(bid[k]); at.append(len(rows))
         rows.append(row)
@@ -85,11 +92,21 @@ for i in np.where(bad)[0]: rows[at[i]]['hold'] = True
 # 地番が「地区外」「別図」で始まる筆は、座標の付いた図面の余白を表す大きな図形で、土地ではない。そこに任意座標系の図面の筆が入る
 pub = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"""select g from 'p.parquet' where city_code='{city}' and g is not null
   and not regexp_matches(coalesce(chiban, ''), '^(地区外|別図)')""").fetchall()], dtype=object)
-for i, h, x in zip(where, *fit.check(placed, [rows[i]['block'] for i in where], B, shapely.make_valid(pub))): rows[i].update(hold=rows[i]['hold'] or bool(h), crosses_building=bool(x))
+pub = shapely.make_valid(pub); blocks = np.array([rows[i]['block'] for i in where])
+hold, cut = fit.check(placed, blocks, B, pub)
+for i, h in zip(where, hold): rows[i]['hold'] = rows[i]['hold'] or bool(h)
+adjusted = 0
+if 'adjust' in sys.argv[4:] and placed:
+    k = np.array([rows[i]['level'] != 'estimate' and not rows[i]['hold'] for i in where])
+    placed = np.array(placed, dtype=object)
+    placed[k], adjusted = adjust.move(placed[k], blocks[k], B)
+    for j in np.flatnonzero(k): rows[where[j]].update(lonlat(placed[j]))
+    cut = fit.check(placed, blocks, B, pub)[1]
+for i, x in zip(where, cut): rows[i]['crosses_building'] = bool(x)
 pq.write_table(pa.Table.from_pylist(rows), out)
 print('confident parcels overlapping another block by >20%% of area: %d of %d (%.1f%%)' % (bad.sum(), len(polys), 100 * bad.mean()))
 # 公共座標の筆との重なり
 if len(pub):
     pi, qi = shapely.STRtree(polys).query(shapely.buffer(pub, -1.0), predicate='intersects')
     print('public parcels', len(pub), 'touched by confident aligned parcels (overlap deeper than 1m):', len(np.unique(pi)))
-pickle.dump(dict(bad=bad, blk=blk, res=res), open(out + '.chk.pkl', 'wb'))
+pickle.dump(dict(bad=bad, blk=blk, res=res, adjusted=adjusted), open(out + '.chk.pkl', 'wb'))
