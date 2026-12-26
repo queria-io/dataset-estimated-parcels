@@ -31,6 +31,9 @@ columns:
   - name: estimate_parcels
     title: 下の段の筆の数
     description: parcels の level が estimate の筆の数
+  - name: mappable_parcels
+    title: 地図に重ねる目安の筆の数
+    description: parcels の level が sheet・block で、crosses_building が true でない筆の数。crosses_building が null の市区町村（方法のバージョン 7 まで）では、level が sheet・block の筆をすべて数える
   - name: share
     title: 確信ありの割合
     description: confident_parcels / local_parcels
