@@ -54,4 +54,6 @@ spatial_coverage: [JP]
 update_frequency: irregular
 schemas:
   - name: cadastral_maps
-    title: 登記所備付地図の筆の推定位置
+    title:
+      ja: 登記所備付地図の筆の推定位置
+      en: Estimated positions of parcels on registry office maps
