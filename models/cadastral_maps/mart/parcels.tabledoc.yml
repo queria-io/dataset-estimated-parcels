@@ -7,13 +7,15 @@ description:
     任意座標系の図面の筆を、建物の外形と道路に合わせて経緯度に置いたものです。1 行が 1 筆です。
 
     - 合わせた結果が確かな図郭・街区の筆（level が sheet・block・adjacent）と、それより確かさの低い図郭の筆（level が estimate）を収録します。同じ市区町村の残りの筆は収録しません
-    - 位置は推定で、登記の境界を示すものではありません。筆の形は公図のゆがみをそのまま持ちます
+    - 位置は推定で、登記の境界を示すものではありません。筆の形には公図のゆがみが残ります
+    - 方法のバージョン 10 からは、level が sheet・block・adjacent の筆を、建物が筆に収まるように、図郭・街区ごとのアフィン変換で最大 3m 直しています
     - file と parcel_id で、moj.chizu.parcel の同じ筆と結合できます
   en: |-
     Parcels of drawings with an arbitrary coordinate system, placed in latitude and longitude by fitting them to building outlines and roads. Each row is one parcel.
 
     - It contains parcels of sheets and blocks whose fit is reliable (level is sheet, block or adjacent), and parcels of sheets with lower confidence (level is estimate). The remaining parcels of the same city are not included
-    - Positions are estimates and do not show registered boundaries. The parcel shapes keep the distortion of the original public maps
+    - Positions are estimates and do not show registered boundaries. Distortion of the original public maps remains in the parcel shapes
+    - From method version 10, parcels whose level is sheet, block or adjacent are adjusted by up to 3 m with an affine transformation per sheet or block, so that buildings fit within parcels
     - A parcel can be joined with the same parcel in moj.chizu.parcel by file and parcel_id
 primary_key: [file, parcel_id]
 sources: [moj, optimal_bvmap, isj, estat, abr, reinfolib]

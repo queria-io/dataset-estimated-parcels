@@ -167,12 +167,12 @@ def subset_dir(base, w, files):
 
 
 def stages(city, procs):
-    analyze = lambda p: (f"{p}.parquet", ["analyze.py", f"{p}.pkl", city, f"{p}.parquet"], {})
+    analyze = lambda p, *opt: (f"{p}.parquet", ["analyze.py", f"{p}.pkl", city, f"{p}.parquet", *opt], {})
     return [("p1.pkl", ["pass1.py", city, "p1.pkl", "", procs], {}), analyze("p1"),
             ("p2.pkl", ["pass2.py", city, "p1.parquet.chk.pkl", "p2.pkl"], {}), analyze("p2"),
             ("p3.pkl", ["pass3.py", city, "p2.parquet.chk.pkl", "p3.pkl"], {}), analyze("p3"),
             ("coarse2.pkl", ["coarse2_run.py", city], {}),
-            ("p4.pkl", ["pass4.py", city, "p3.parquet.chk.pkl", "p4.pkl", "coarse2.pkl"], {"MAXT": "100"}), analyze("p4")]
+            ("p4.pkl", ["pass4.py", city, "p3.parquet.chk.pkl", "p4.pkl", "coarse2.pkl"], {"MAXT": "100"}), analyze("p4", "adjust")]
 
 
 def advance(a, w):
@@ -333,7 +333,8 @@ def report(a):
     d = dict(city=a.city, version=open(os.path.join(S, "VERSION")).read().strip(), sample_sheets=a.sheets or None,
              files=chk["files"], local_parcels=last["local_parcels"], confident=last["confident"], estimate=last["estimate"],
              share=last["share"], overlap=last["overlap"], anchors_hit=last["anchors_hit"], anchors_5m=last["anchors_5m"],
-             share_by_pass={m["pass"]: m["metrics"]["share"] for m in ms}, parcels_by_reason=reasons(w), truth=t,
+             share_by_pass={m["pass"]: m["metrics"]["share"] for m in ms}, parcels_by_reason=reasons(w),
+             adjusted_groups=pickle.load(open(os.path.join(w, "p4.parquet.chk.pkl"), "rb"))["adjusted"], truth=t,
              gate=judge(last), seconds=int(open(os.path.join(w, "seconds")).read()) if os.path.exists(os.path.join(w, "seconds")) else None,
              sheets_csv=os.path.join(w, "sheets.csv"), work=w)
     json.dump(d, open(os.path.join(w, "report.json"), "w"), ensure_ascii=False)

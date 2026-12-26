@@ -62,6 +62,7 @@ $G report 23203 --sheets 40
 | `share_by_pass` | 1〜4 周目のそれぞれの終わりの `share` |
 | `overlap` | 確信ありの筆のうち、別の図郭・街区の確信ありの筆と面積の 20% 以上重なる割合 |
 | `anchors_hit`・`anchors_5m` | 確信ありの筆に当たった地価公示・地価調査の地点の数と、そのうち筆から 5m 以内の数 |
+| `adjusted_groups` | 4 周目のあとに `adjust.py` で位置を直した、図郭・街区のまとまりの数 |
 | `parcels_by_reason` | 筆ごとの結果と、置けなかった理由（下の表） |
 | `truth` | 地番図との答え合わせ（`truth_parcels` が 1 以上の市区町村だけ） |
 | `gate` | 公開の基準を満たすか。`fails` に満たさなかった条件 |
@@ -145,7 +146,7 @@ $G compare /tmp/before /tmp/after
 | `check.json` | `check` の結果。`per_sheet` に図郭ごとの行 |
 | `files` | 標本に選んだ図面（標本のときだけ） |
 | `p1.pkl`〜`p4.pkl`、`*.pkl.d/` | 周ごとの図郭の置き方。`*.pkl.d/` は図郭 1 枚ごとの途中結果 |
-| `p1.parquet`〜`p4.parquet` | 周ごとの筆の結果（`level`・`margin`・代表点・形） |
+| `p1.parquet`〜`p4.parquet` | 周ごとの筆の結果（`level`・`margin`・代表点・形）。`p4.parquet` の確信ありの筆は、アフィン変換で直したあとの位置 |
 | `*.log` | 各段の出力。失敗したときは JSON の `tail` に末尾が出る |
 | `metrics.jsonl`・`report.json`・`sheets.csv` | 評価の数字、`report` の結果、図郭ごとの表 |
 
@@ -177,5 +178,7 @@ $G compare /tmp/before /tmp/after
 | `prepare.py` | 材料を集める |
 | `pass1.py`〜`pass4.py`・`coarse2_run.py` | 1〜4 周目の計算 |
 | `analyze.py`・`evaluate.py` | 周ごとに筆の結果と評価の数字を作る |
+| `fit.py` | 建物と、座標の付いた筆に合わない筆に、公開しない印を付ける |
+| `adjust.py` | 4 周目の `analyze.py` で、公開する確信ありの筆を、まとまりごとのアフィン変換で直す |
 | `core.py`・`align2.py`〜`align4.py`・`blocks.py`・`coarse2.py` | 置き方を探す計算 |
 | `export.py`・`figure.py`・`gate.py` | 公開する形の Parquet、航空写真に重ねた図、公開の基準 |
