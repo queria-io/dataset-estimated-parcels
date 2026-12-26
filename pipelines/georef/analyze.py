@@ -1,13 +1,15 @@
 """合わせた結果を筆ごとにまとめ、食い違いを検査する。
 
-使い方: python analyze.py <周の結果 .pkl> <city_code> <出力 .parquet> [adjust]
-adjust を付けると（4 周目）、公開する確信ありの筆の形を adjust.py で直す。level・margin・hold は直す前の形で決める
+使い方: python analyze.py <周の結果 .pkl> <city_code> <出力 .parquet> [town] [adjust] [part]
+town を付けると（見直しのあと）、図面に書かれた町丁目から遠く離れたまとまりにも、公開しない印（hold）を付ける（town.py）。
+adjust を付けると（4 周目）、公開する確信ありの筆の形を adjust.py で直す。level・margin と、part のほかの hold は直す前の形で決める。
+part を付けると（見直しのあと）、直したあとの形で、まとまりの中でずれている街区にも hold を付ける（part.py）
 """
 import os, sys, pickle, numpy as np, duckdb, shapely, pyarrow as pa, pyarrow.parquet as pq
 from shapely import wkb
 from core import *
 from align4 import MIN_ISJ
-import adjacent, adjust, fit
+import adjacent, adjust, fit, part, town
 pk, city, out = sys.argv[1], sys.argv[2], sys.argv[3]
 # 次点との差の下限（図郭, 街区）。位置参照情報の点でも候補を比べられる図郭（点が MIN_ISJ 以上）は、点の無い図郭より小さくてよい
 TH = lambda r: (0.1, 0.15) if r['n_isj'] >= MIN_ISJ else (0.2, 0.2)
@@ -102,6 +104,15 @@ pub = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"""select g from 'p
 pub = shapely.make_valid(pub); blocks = np.array([rows[i]['block'] for i in where])
 hold, cut = fit.check(placed, blocks, B, pub)
 for i, h in zip(where, hold): rows[i]['hold'] = rows[i]['hold'] or bool(h)
+if 'town' in sys.argv[4:] and len(placed):
+    towns = town.boundaries(c, city)
+    names = {(f, i): norm_town(o, ch or k) for f, i, o, ch, k in c.sql(f"select file, fude_id, oaza, chome, koaza from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()}
+    sure = np.array([rows[i]['level'] != 'estimate' for i in where])
+    # 丁目を字の欄に書いた図面があるので、丁目の欄が空なら字を丁目とみなす
+    shapes = [towns.get(names[(rows[i]['file'], rows[i]['fude_id'])]) if s else None for i, s in zip(where, sure)]
+    away = town.far(placed, blocks, shapes) & sure
+    for j in np.flatnonzero(away): rows[where[j]]['hold'] = True
+    print('confident parcels away from their town: %d (town known for %d of %d)' % (away.sum(), sum(x is not None for x in shapes), sure.sum()))
 adjusted = 0
 if 'adjust' in sys.argv[4:] and placed:
     k = np.array([rows[i]['level'] != 'estimate' and not rows[i]['hold'] for i in where])
@@ -109,6 +120,12 @@ if 'adjust' in sys.argv[4:] and placed:
     placed[k], adjusted = adjust.move(placed[k], blocks[k], B)
     for j in np.flatnonzero(k): rows[where[j]].update(lonlat(placed[j]))
     cut = fit.check(placed, blocks, B, pub)[1]
+if 'part' in sys.argv[4:] and len(placed):
+    k = np.array([rows[i]['level'] != 'estimate' and not rows[i]['hold'] for i in where])
+    land = np.array([not str(rows[i]['chiban']).startswith(('道', '水', '長狭物', '無地番')) for i in where])
+    off = np.zeros(len(where), bool); off[k] = part.shifted(np.array(placed, dtype=object)[k], blocks[k], land[k], B)
+    for j in np.flatnonzero(off): rows[where[j]]['hold'] = True
+    print('confident parcels in shifted parts: %d of %d' % (off.sum(), k.sum()))
 for i, x in zip(where, cut): rows[i]['crosses_building'] = bool(x)
 pq.write_table(pa.Table.from_pylist(rows), out)
 print('confident parcels overlapping another block by >20%% of area: %d of %d (%.1f%%)' % (bad.sum(), len(polys), 100 * bad.mean()))
