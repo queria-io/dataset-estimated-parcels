@@ -15,12 +15,12 @@
 
 ## 使い方
 
-国立市で収録した筆の数と割合:
+調布市で収録した筆の数と割合:
 
 ```sql
 SELECT city_and_county, local_parcels, confident_parcels, share, anchors_hit, anchors_5m
 FROM estimated_parcels.cadastral_maps.parcel_evaluation_by_city
-WHERE city_code = '13215';
+WHERE city_code = '13208';
 ```
 
 ## 位置の求め方
@@ -49,7 +49,7 @@ WHERE city_code = '13215';
 | `level` | 条件 |
 | --- | --- |
 | `sheet`・`block` | `margin` が、図郭（`sheet`）で 0.1 以上、街区（`block`）で 0.15 以上（位置参照情報の点が 3 つ未満の図郭は、どちらも 0.2 以上）、置いた範囲に建物が 25 棟以上、図面の縮尺が 0.97〜1.06 |
-| `adjacent` | 上を満たさない図郭で、`sheet`・`block`・`adjacent` の筆と図面の上で 0.5m 以内に接し、接している長さが外周の 15% 以上。同じ変換で置いた筆と、すでに置いた筆との重なりが面積の 2% 未満。`margin` は、その図郭を単独で合わせたときの値 |
+| `adjacent` | 上を満たさない図郭で、`sheet`・`block`・`adjacent` の筆と図面の上で 0.5m 以内に接し、接している長さが外周の 15% 以上。同じ図面の、別の図郭の変換で置いても 3m 以内の所に来る。同じ変換で置いた筆と、すでに置いた筆との重なりが面積の 2% 未満。`margin` は、その図郭を単独で合わせたときの値 |
 | `estimate` | 上を満たさない図郭で、`margin` が 0.1 以上、建物が 25 棟以上、縮尺が 0.97〜1.06、置いた位置が初めの置き方（手順 1 の町字・地番の点、手順 3〜5 の起点）から 30m 未満 |
 
 方法のバージョン 5 の市区町村（`cadastral_maps.parcel_evaluation_by_city` の `method_version` が 5）は、`margin` に位置参照情報の点を使わず、`sheet`・`block` の下限はどちらも 0.2 です。
@@ -58,8 +58,12 @@ WHERE city_code = '13215';
 
 ## 公開の基準
 
-確信ありの条件を満たした筆のうち、次の筆は収録しません（`pipelines/georef/export.py`）。
+次の筆は収録しません（`pipelines/georef/fit.py`・`export.py`）。
 
+- 自治体の地番図（`municipal_chibanzu`）に同じ筆がある筆
+- 座標の付いた法務省の筆と、面積の 20% を超えて重なる筆
+- 筆の境が建物を切っている筆（30m² 以上の建物の面積のうち、筆の内と外の小さいほうが 20% を超える）
+- 建物に合っている筆が半分に満たない図郭・街区の筆（建物のある筆のうち、建物を切る深さが 10% 以下の筆の割合で見る）
 - 別の図郭・街区の確信ありの筆と、面積の 20% 以上重なる筆
 - 地価公示・地価調査の地点から 5m より離れた図郭・街区の筆
 

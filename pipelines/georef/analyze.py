@@ -3,7 +3,7 @@ import os, sys, pickle, numpy as np, duckdb, shapely, pyarrow as pa, pyarrow.par
 from shapely import wkb
 from core import *
 from align4 import MIN_ISJ
-import adjacent
+import adjacent, fit
 pk, city, out = sys.argv[1], sys.argv[2], sys.argv[3]
 # 次点との差の下限（図郭, 街区）。位置参照情報の点でも候補を比べられる図郭（点が MIN_ISJ 以上）は、点の無い図郭より小さくてよい
 TH = lambda r: (0.1, 0.15) if r['n_isj'] >= MIN_ISJ else (0.2, 0.2)
@@ -13,7 +13,8 @@ MOVE = 30
 SCALE = (0.97, 1.06)  # 図面の縮尺がこの外に出た置き方は採らない
 c = duckdb.connect()
 res = [r for r in pickle.load(open(pk, 'rb')) if r.get('ok')]
-BC = np.array([proj(wkb.loads(bytes(g))).centroid.coords[0] for (g,) in c.sql("select g from 'b.parquet'").fetchall()])
+B = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql("select g from 'b.parquet'").fetchall()], dtype=object)
+BC = shapely.get_coordinates(shapely.centroid(B))
 geo = {(f, i): wkb.loads(bytes(g)) for f, i, g in c.sql(f"select file, fude_id, lg from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()}
 MINB = 25
 scale_ok = lambda p: SCALE[0] <= p[0] <= SCALE[1]
@@ -42,7 +43,7 @@ for r in res:
 adjacent.join(res, lambda r: [geo[(r['file'], i)] for i in r['ids']])
 meta = {(f, i): (o, ch, cb, g) for f, i, o, ch, cb, g in c.sql(f"select file, fude_id, oaza, chome, chiban, lg from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()}
 total = c.sql(f"select count(*) from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()[0][0]
-rows, polys, blk, at = [], [], [], []
+rows, polys, blk, at, placed, where = [], [], [], [], [], []
 for si, r in enumerate(res):
     level = np.array(['none'] * len(r['ids']), dtype=object); P = [None] * len(r['ids']); M = np.zeros(len(r['ids'])); bid = np.full(len(r['ids']), -1)
     if 'join' in r:
@@ -56,12 +57,13 @@ for si, r in enumerate(res):
         o, ch, cb, g = meta[(r['file'], fid)]
         g = area_only(wkb.loads(bytes(g)))
         row = dict(file=r['file'], fude_id=fid, sheet=r['sheet'], oaza=o, chome=ch, chiban=cb, level=level[k], margin=float(M[k]),
-                   block=int(bid[k]), overlap=False, lng=None, lat=None, geometry=None)
+                   block=int(bid[k]), hold=False, lng=None, lat=None, geometry=None)
         if g.is_empty: row['level'] = 'none'
         elif P[k] is not None:
             gx = shapely.transform(g, lambda a: apply(P[k], a))
             pt = gx.representative_point(); lon, lat = TO_LL.transform(pt.x, pt.y)
             row.update(lng=lon, lat=lat, geometry=shapely.to_wkb(shapely.transform(gx, lambda a: np.column_stack(TO_LL.transform(a[:, 0], a[:, 1])))))
+            placed.append(gx); where.append(len(rows))
             if level[k] != 'estimate': polys.append(gx); blk.append(bid[k]); at.append(len(rows))
         rows.append(row)
 lv = {}
@@ -78,12 +80,13 @@ inter = shapely.area(shapely.intersection(inner[a_idx[m]], polys[b_idx[m]]))
 np.add.at(ov, a_idx[m], inter)
 area = shapely.area(polys)
 bad = ov / np.maximum(area, 1) > 0.2
-# 重なった筆には印を付ける（block は置き方が同じ筆のまとまりの番号）。公開する形にするとき export.py が除く
-for i in np.where(bad)[0]: rows[at[i]]['overlap'] = True
+# 公開しない筆に印（hold）を付ける（block は置き方が同じ筆のまとまりの番号）。公開する形にするとき export.py が除く
+for i in np.where(bad)[0]: rows[at[i]]['hold'] = True
+pub = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"select g from 'p.parquet' where city_code='{city}' and g is not null").fetchall()], dtype=object)
+for i in np.where(fit.misfit(placed, [rows[i]['block'] for i in where], B, shapely.make_valid(pub)))[0]: rows[where[i]]['hold'] = True
 pq.write_table(pa.Table.from_pylist(rows), out)
 print('confident parcels overlapping another block by >20%% of area: %d of %d (%.1f%%)' % (bad.sum(), len(polys), 100 * bad.mean()))
 # 公共座標の筆との重なり
-pub = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"select g from 'p.parquet' where city_code='{city}' and g is not null").fetchall()], dtype=object)
 if len(pub):
     pi, qi = shapely.STRtree(polys).query(shapely.buffer(pub, -1.0), predicate='intersects')
     print('public parcels', len(pub), 'touched by confident aligned parcels (overlap deeper than 1m):', len(np.unique(pi)))
