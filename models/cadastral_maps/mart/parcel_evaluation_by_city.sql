@@ -23,3 +23,4 @@ select
     city.anchors_5m
 from {{ ref('stg_city') }} as city
 left join mappable on mappable.city_code = city.city_code
+order by city.city_code
