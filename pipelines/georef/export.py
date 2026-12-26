@@ -12,7 +12,7 @@ city, out = sys.argv[1], sys.argv[2]
 far = json.loads(open('metrics.jsonl').read().splitlines()[-1])['metrics']['anchors_far_blocks']
 duckdb.sql(f"""copy (
   select '{city}' as city_code, p.file, p.fude_id, p.sheet, p.oaza, p.chome, p.chiban,
-         p.level, p.margin, p.lng, p.lat, p.geometry
+         p.level, p.margin, p.crosses_building, p.lng, p.lat, p.geometry
   from 'p4.parquet' p
   where p.level in ('block', 'sheet', 'adjacent', 'estimate') and not p.hold and not list_contains({far}, p.block)
     and not exists (from 'truth.parquet' t where t.file = p.file and t.fude_id = p.fude_id)

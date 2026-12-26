@@ -10,6 +10,7 @@ select
     chiban as land_number,
     level,
     round(margin, 4) as margin,
+    crosses_building,
     lng as longitude,
     lat as latitude,
     st_geomfromwkb(geometry) as geometry

@@ -57,7 +57,7 @@ for si, r in enumerate(res):
         o, ch, cb, g = meta[(r['file'], fid)]
         g = area_only(wkb.loads(bytes(g)))
         row = dict(file=r['file'], fude_id=fid, sheet=r['sheet'], oaza=o, chome=ch, chiban=cb, level=level[k], margin=float(M[k]),
-                   block=int(bid[k]), hold=False, lng=None, lat=None, geometry=None)
+                   block=int(bid[k]), hold=False, crosses_building=False, lng=None, lat=None, geometry=None)
         if g.is_empty: row['level'] = 'none'
         elif P[k] is not None:
             gx = shapely.transform(g, lambda a: apply(P[k], a))
@@ -83,7 +83,7 @@ bad = ov / np.maximum(area, 1) > 0.2
 # 公開しない筆に印（hold）を付ける（block は置き方が同じ筆のまとまりの番号）。公開する形にするとき export.py が除く
 for i in np.where(bad)[0]: rows[at[i]]['hold'] = True
 pub = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"select g from 'p.parquet' where city_code='{city}' and g is not null").fetchall()], dtype=object)
-for i in np.where(fit.misfit(placed, [rows[i]['block'] for i in where], B, shapely.make_valid(pub)))[0]: rows[where[i]]['hold'] = True
+for i, h, x in zip(where, *fit.check(placed, [rows[i]['block'] for i in where], B, shapely.make_valid(pub))): rows[i].update(hold=rows[i]['hold'] or bool(h), crosses_building=bool(x))
 pq.write_table(pa.Table.from_pylist(rows), out)
 print('confident parcels overlapping another block by >20%% of area: %d of %d (%.1f%%)' % (bad.sum(), len(polys), 100 * bad.mean()))
 # 公共座標の筆との重なり
