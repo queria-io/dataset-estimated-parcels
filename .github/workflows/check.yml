@@ -1,0 +1,12 @@
+name: Check
+
+# Apply がビルドの前に止まる検査 (モデルの層・説明) を、マージの前に流す
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: queria-io/dataset-shared/.github/workflows/check.yml@main
