@@ -40,7 +40,10 @@ if not done('town.parquet'):
       where substr(s.local_government_code, 1, 5) = '{city}') to 'town.parquet'""")
 if not done('sa.parquet'):
     c.sql(f"copy (select key_code, city_code, area_name, st_aswkb(geometry) g from e.boundary.small_area_boundaries where prefecture_code = '{pref}') to 'sa.parquet'")
-x0, y0, x1, y1 = c.sql(f"select min(st_xmin(st_geomfromwkb(g))), min(st_ymin(st_geomfromwkb(g))), max(st_xmax(st_geomfromwkb(g))), max(st_ymax(st_geomfromwkb(g))) from 'sa.parquet' where key_code like '{city}%'").fetchall()[0]
+# 計算する範囲。小地域が今の市区町村コードで引けないとき（区の再編など）は、町字の形の範囲を使う
+bounds = lambda src: c.sql(f"select min(st_xmin(st_geomfromwkb(g))), min(st_ymin(st_geomfromwkb(g))), max(st_xmax(st_geomfromwkb(g))), max(st_ymax(st_geomfromwkb(g))) from {src}").fetchall()[0]
+x0, y0, x1, y1 = next((b for b in map(bounds, [f"'sa.parquet' where key_code like '{city}%'", "'town.parquet'"]) if b[0] is not None), (None,) * 4)
+if x0 is None: sys.exit(f'{city}: 小地域も町字の形も無いので、計算する範囲が決まらない')
 x0, y0, x1, y1 = x0 - 0.02, y0 - 0.02, x1 + 0.02, y1 + 0.02  # 市境の外 2km ほども含める
 # 国土地理院の建物と道路は、ズームレベル 16 のタイルごとに切ってある。範囲にかかるタイルの行を取る
 N = 2 ** 16
