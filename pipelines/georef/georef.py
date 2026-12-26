@@ -28,7 +28,7 @@ MIN_BUILDINGS = 25  # analyze.py の MINB と同じ
 TRUTH = "municipal_chibanzu"  # 自治体の地番図と筆 ID で対応が付いた区画（Queria の公開データセット）
 CPU_MIN_PER_PARCEL = 0.007  # 目安。国立市 3.6 万筆が 4 並列で 1 時間ほど
 SHARD_PARCELS = 60000  # 分けるときの 1 個あたりの筆の数の目安。4 並列で 2 時間ほど
-PARTS = ["p1.pkl", "p2.pkl", "p3.pkl", "coarse2.pkl", "p4.pkl"]  # 図面ごとに独立している段。残りは市区町村全体でやる
+PARTS = ["scale.pkl", "p1.pkl", "p2.pkl", "p3.pkl", "coarse2.pkl", "p4.pkl"]  # 図面ごとに独立している段。残りは市区町村全体でやる
 
 
 def say(*a):
@@ -75,6 +75,7 @@ def prepare(city, w):
     if not all(os.path.exists(os.path.join(w, f)) for f in MATERIALS):
         say(f"{city}: 材料を集める")
         py("prepare.py", city, cwd=w, log="prepare.log", tries=3)  # 配布元が混むと一時的に失敗する
+    py("scale.py", city, cwd=w, log="scale.log")
     if not os.path.exists(os.path.join(w, "truth.parquet")):
         cwd = os.getcwd(); os.chdir(w)
         c = connect()
@@ -169,7 +170,8 @@ def subset_dir(base, w, files):
 
 def stages(city, procs):
     analyze = lambda p: (f"{p}.parquet", ["analyze.py", f"{p}.pkl", city, f"{p}.parquet"], {})
-    return [("p1.pkl", ["pass1.py", city, "p1.pkl", "", procs], {}), analyze("p1"),
+    return [("scale.pkl", ["scale_search.py", city, "scale.pkl", procs], {}),
+            ("p1.pkl", ["pass1.py", city, "p1.pkl", "", procs], {}), analyze("p1"),
             ("p2.pkl", ["pass2.py", city, "p1.parquet.chk.pkl", "p2.pkl"], {}), analyze("p2"),
             ("p3.pkl", ["pass3.py", city, "p2.parquet.chk.pkl", "p3.pkl"], {}), analyze("p3"),
             ("coarse2.pkl", ["coarse2_run.py", city], {}),
@@ -225,8 +227,9 @@ def merge(a):
         return dict(error="parts missing", city=a.city, found=[os.path.basename(f) for f in part("p4.pkl")])
     load = lambda f: [pickle.load(open(x, "rb")) for x in part(f)]
     for f in PARTS:
-        whole = {k: v for d in load(f) for k, v in d.items()} if f == "coarse2.pkl" else [r for rs in load(f) for r in rs]
+        whole = {k: v for d in load(f) for k, v in d.items()} if f in ("scale.pkl", "coarse2.pkl") else [r for rs in load(f) for r in rs]
         pickle.dump(whole, open(os.path.join(w, f), "wb"))
+    py("scale.py", a.city, "scale.pkl", cwd=w)
     open(os.path.join(w, "seconds"), "w").write(str(sum(int(open(x).read()) for x in part("seconds"))))
     advance(a, w)
     return report(a)

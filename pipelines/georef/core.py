@@ -62,9 +62,9 @@ def fit_similarity(uv, xy, w=None):
 
 
 def load_map(c, file):
-    rows = c.sql(f"select fude_id, oaza, chome, koaza, chiban, lg from 'p.parquet' where file='{file}'").fetchall()
+    rows = c.sql(f"select fude_id, oaza, chome, koaza, chiban, lg, factor from 'p.parquet' where file='{file}'").fetchall()
     ids, towns, koazas, chibans, geoms = [], [], [], [], []
-    for fid, oaza, chome, koaza, chiban, lg in rows:
+    for fid, oaza, chome, koaza, chiban, lg, factor in rows:
         if lg is None:
             continue
         g = wkb.loads(bytes(lg))
@@ -72,7 +72,7 @@ def load_map(c, file):
     geoms = np.array(geoms, dtype=object)
     cen = np.array([[g.centroid.x, g.centroid.y] for g in geoms])
     med = np.median(cen, axis=0)
-    keep = np.linalg.norm(cen - med, axis=1) < 4000  # 桁違いの外れ値の筆を除く
+    keep = np.linalg.norm(cen - med, axis=1) < 4000 * factor  # 桁違いの外れ値の筆を除く。factor は図面を直した倍率（scale.py）
     return dict(ids=np.array(ids)[keep], towns=np.array(towns)[keep], koaza=np.array(koazas, dtype=object)[keep], chiban=np.array(chibans)[keep],
                 geoms=geoms[keep], cen=cen[keep])
 

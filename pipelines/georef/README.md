@@ -151,6 +151,7 @@ $G run 28210 --files files-28210.txt
 | ファイル | 中身 |
 | --- | --- |
 | `p.parquet` ほか | 材料（下の表） |
+| `scale.pkl` | 大きさを直した図面と、その倍率 |
 | `check.json` | `check` の結果。`per_sheet` に図郭ごとの行 |
 | `files` | 標本に選んだ図面（標本のときだけ） |
 | `p1.pkl`〜`p4.pkl`、`*.pkl.d/` | 周ごとの図郭の置き方。`*.pkl.d/` は図郭 1 枚ごとの途中結果 |
@@ -167,7 +168,7 @@ $G run 28210 --files files-28210.txt
 
 | ファイル | 列 | 中身 |
 | --- | --- | --- |
-| `p.parquet` | `city_code`・`file`・`fude_id`・`oaza`・`chome`・`koaza`・`chiban`・`crs`・`g`・`lg` | 筆。`lg` は図面の中の座標（m、x が東、y が北）の形、`g` は公共座標の筆の経緯度の形。大字（`oaza`）だけでは町字の形・小地域・地番の点のどれにも当たらず、字（`koaza`）をつなぐと当たる筆は、つないだ名前を `oaza` に入れて `koaza` を空にする |
+| `p.parquet` | `city_code`・`file`・`fude_id`・`oaza`・`chome`・`koaza`・`chiban`・`crs`・`g`・`lg`・`factor` | 筆。`lg` は図面の中の座標（m、x が東、y が北）の形、`g` は公共座標の筆の経緯度の形。大字（`oaza`）だけでは町字の形・小地域・地番の点のどれにも当たらず、字（`koaza`）をつなぐと当たる筆は、つないだ名前を `oaza` に入れて `koaza` を空にする。`factor` は `scale.py` が足す列で、`lg` を図面のままの大きさの何倍にしたか |
 | `sheet_fude.parquet` | `file`・`fude_id`・`sheet` | 筆がどの図郭にあるか |
 | `sheet.parquet` | `file`・`sheet` ほか | 図郭の一覧 |
 | `town.parquet` | `oaza`・`chome`・`koaza`・`shape_method`・`g` | 町字の形（経緯度） |
@@ -185,6 +186,7 @@ $G run 28210 --files files-28210.txt
 | `calibrate.py` | 確信ありの線（次点との差の下限）を決めるときに、線の引き方ごとの採る筆の数と正しい割合を、地番図で答えの分かる図郭で出す |
 | `run.sh` | `georef.py run` を呼び、公開する形の Parquet・評価の JSON・図を出力ディレクトリに書く。`scripts/georef.sh` が使う |
 | `prepare.py` | 材料を集める |
+| `scale.py`・`scale_search.py` | 実際と違う大きさで描かれた図面の倍率を、町字の面積から見積もり、建物と道路に合わせて細かく決める |
 | `pass1.py`〜`pass4.py`・`coarse2_run.py` | 1〜4 周目の計算 |
 | `recheck.py` | 4 周目のあとに、確信ありの図郭・街区と、次点と差がつかなかった図郭を、道路と隣の筆も使って見直す |
 | `analyze.py`・`evaluate.py` | 周ごとに筆の結果と評価の数字を作る |
