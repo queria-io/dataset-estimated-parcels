@@ -10,6 +10,7 @@ description:
     - 位置は推定で、登記の境界を示すものではありません。筆の形には公図のゆがみが残ります
     - 方法のバージョン 10 からは、level が sheet・block・adjacent の筆を、建物が筆に収まるように、図郭・街区ごとのアフィン変換で最大 3m 直しています
     - 方法のバージョン 11 からは、確信ありの図郭・街区のうち地番の点から離れたものを、道路と隣の筆も使って見直し、ほかの置き方と差がつかないものを外しています。差がつかなかった図郭のうち、同じ見直しで置き方が 1 つに決まったものを level が sheet の筆として加えています
+    - 方法のバージョン 12 からは、図面に書かれた町丁目から遠く離れて置かれた筆と、図郭・街区の中でそこだけずれているとみられる筆のかたまりを収録していません
     - file と parcel_id で、moj.chizu.parcel の同じ筆と結合できます
   en: |-
     Parcels of drawings with an arbitrary coordinate system, placed in latitude and longitude by fitting them to building outlines and roads. Each row is one parcel.
@@ -18,6 +19,7 @@ description:
     - Positions are estimates and do not show registered boundaries. Distortion of the original public maps remains in the parcel shapes
     - From method version 10, parcels whose level is sheet, block or adjacent are adjusted by up to 3 m with an affine transformation per sheet or block, so that buildings fit within parcels
     - From method version 11, reliable sheets and blocks that are far from the lot number points are rechecked using roads and neighboring parcels, and those that cannot be distinguished from other placements are removed. Sheets that were undecided are added with level sheet when the same recheck settles on one placement
+    - From method version 12, parcels placed far from the town block written on the drawing, and groups of parcels that appear shifted within a sheet or block, are not included
     - A parcel can be joined with the same parcel in moj.chizu.parcel by file and parcel_id
 primary_key: [file, parcel_id]
 sources: [moj, optimal_bvmap, isj, estat, abr, reinfolib]
