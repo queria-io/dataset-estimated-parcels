@@ -92,6 +92,8 @@ def main():
     os.makedirs(outdir, exist_ok=True)
     c = duckdb.connect()
     rows = c.sql(f"select sheet, level, geometry from '{placed}'").fetchall()
+    if not rows:  # すべての筆が自治体の地番図にある市区町村など
+        print("no parcels"); return
     sheets = np.array([s for s, _, _ in rows])
     est = np.array([lv == "estimate" for _, lv, _ in rows], dtype=bool)
     parcels = np.array([wkb.loads(bytes(g)) for _, _, g in rows], dtype=object)
