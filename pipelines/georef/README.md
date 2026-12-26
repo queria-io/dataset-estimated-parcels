@@ -131,6 +131,12 @@ for C in 13215 23110 13219 23203; do WORK=/tmp/after $G run $C --sheets 40 > /de
 $G compare /tmp/before /tmp/after
 ```
 
+`check` の数え方が変わる変更では、`--sheets` が選ぶ図面も変わります。同じ図面で比べるときは、図面の名前を 1 行に 1 つ書いたファイルを `--files` で渡します。結果は `WORK/<市区町村コード>-f` に置きます。
+
+```bash
+$G run 28210 --files files-28210.txt
+```
+
 `compare` は、両方にある市区町村を合計し、`verdict` に `adopt` か `reject` を出します。`adopt` になる条件は次の 4 つです。満たさなかった条件は `fails` に出ます。
 
 - 確信ありの割合が 2 ポイント以上増える

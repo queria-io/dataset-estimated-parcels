@@ -2,6 +2,7 @@
 
   georef.py check   <city_code>                 材料を集め、どこまで置けそうかを数える（計算はしない）
   georef.py run     <city_code> [--sheets N]    位置合わせを回す。--sheets を付けると図郭 N 枚ほどの標本だけ
+  georef.py run     <city_code> --files <一覧>  1 行に 1 つ書いた図面（XML ファイルの名前）だけを回す。WORK/<city_code>-f に置く
   georef.py status  <city_code> [--sheets N]    回している途中の進み具合
   georef.py report  <city_code> [--sheets N]    結果の数字、置けなかった理由、地番図との答え合わせ、公開の基準
   georef.py compare <変える前の WORK> <変えた後の WORK>   同じ標本の report を比べ、採るかどうかを出す
@@ -192,13 +193,14 @@ def advance(a, w, last="p4.parquet"):
 def run(a):
     base = workdir(a.city, 0, a.work)
     i, n = map(int, a.shard.split("/")) if a.shard else (0, 0)
-    w = a.dir or (f"{base}-{i}of{n}" if n else workdir(a.city, a.sheets, a.work))
-    if not a.sheets and not n:
+    w = a.dir or (f"{base}-{i}of{n}" if n else f"{base}-f" if a.files else workdir(a.city, a.sheets, a.work))
+    a.dir = w
+    if not a.sheets and not n and not a.files:
         base = w
     prepare(a.city, base)
     check(a.city, base)
-    if a.sheets or n:
-        subset_dir(base, w, shard(base, i, n) if n else pick(base, a.sheets))
+    if a.sheets or n or a.files:
+        subset_dir(base, w, shard(base, i, n) if n else open(a.files).read().split() if a.files else pick(base, a.sheets))
     t = advance(a, w, PARTS[-1] if n else "p4.parquet")
     seconds = os.path.join(w, "seconds")
     if not os.path.exists(seconds):
@@ -396,6 +398,7 @@ if __name__ == "__main__":
         p = sub.add_parser(name)
         p.add_argument("city")
         p.add_argument("--sheets", type=int, default=0, help="標本にする図郭の数の目安（0 は全部）")
+        p.add_argument("--files", help="回す図面の名前を 1 行に 1 つ書いたファイル（run）。方法を変える前と後で、同じ図面を比べるときに使う")
         p.add_argument("--work", help="作業ディレクトリの親（既定は環境変数 WORK）")
         p.add_argument("--dir", help="作業ディレクトリそのもの")
         p.add_argument("--out", help="公開する形の Parquet・評価の JSON・図を書くディレクトリ")
@@ -409,7 +412,7 @@ if __name__ == "__main__":
     p = sub.add_parser("compare")
     p.add_argument("before"); p.add_argument("after")
     a = ap.parse_args()
-    for k in ("work", "dir", "out", "before", "after", "parts"):
+    for k in ("work", "dir", "out", "before", "after", "parts", "files"):
         if getattr(a, k, None):
             setattr(a, k, os.path.abspath(getattr(a, k)))
     if a.cmd == "check":
