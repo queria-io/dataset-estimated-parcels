@@ -39,11 +39,16 @@ def emit(d):
     return d
 
 
-def py(script, *args, cwd, log=None, env=None):
-    """このディレクトリのスクリプトを作業ディレクトリで動かす。log があれば出力をそこへ書く"""
+def py(script, *args, cwd, log=None, env=None, tries=1):
+    """このディレクトリのスクリプトを作業ディレクトリで動かす。log があれば出力をそこへ書く。失敗したら 1 分おいて tries 回まで試す"""
     cmd = [sys.executable, os.path.join(S, script), *map(str, args)]
-    out = open(os.path.join(cwd, log), "w") if log else subprocess.PIPE
-    r = subprocess.run(cmd, cwd=cwd, env={**os.environ, **(env or {})}, stdout=out, stderr=subprocess.STDOUT, text=True)
+    for k in range(tries):
+        out = open(os.path.join(cwd, log), "w") if log else subprocess.PIPE
+        r = subprocess.run(cmd, cwd=cwd, env={**os.environ, **(env or {})}, stdout=out, stderr=subprocess.STDOUT, text=True)
+        if not r.returncode or k == tries - 1:
+            break
+        say(f"{script}: failed, retry {k + 1}")
+        time.sleep(60)
     if r.returncode:
         tail = open(os.path.join(cwd, log)).read()[-1500:] if log else r.stdout[-1500:]
         emit(dict(error=f"{script} failed", log=log and os.path.join(cwd, log), tail=tail))
@@ -68,7 +73,7 @@ def prepare(city, w):
     os.makedirs(w, exist_ok=True)
     if not all(os.path.exists(os.path.join(w, f)) for f in MATERIALS):
         say(f"{city}: 材料を集める")
-        py("prepare.py", city, cwd=w, log="prepare.log")
+        py("prepare.py", city, cwd=w, log="prepare.log", tries=3)  # 配布元が混むと一時的に失敗する
     if not os.path.exists(os.path.join(w, "truth.parquet")):
         cwd = os.getcwd(); os.chdir(w)
         c = connect()
@@ -257,12 +262,12 @@ def reasons(w):
     sheet_reason = lambda k: why.get(k) or ("no_reference" if state.get(k) in ("ready", "few_buildings") else state.get(k, "no_start"))
     has = duckdb.sql(f"select count(*) from (describe select * from '{w}/p4.parquet') where column_name = 'level'").fetchall()[0][0]
     far = json.loads(open(os.path.join(w, "metrics.jsonl")).read().splitlines()[-1])["metrics"]["anchors_far_blocks"]
-    rows = q(f"""select p.file, coalesce(s.sheet, 'none'), {f"case when l.overlap or list_contains({far}, l.block) then 'removed' else l.level end" if has else 'null'},
+    rows = q(f"""select p.file, coalesce(s.sheet, 'none'), {f"case when l.hold or list_contains({far}, l.block) then 'removed' else l.level end" if has else 'null'},
         regexp_matches(coalesce(p.chiban, ''), '^(道|水|長狭物|無地番)') from '{w}/p.parquet' p
       left join '{w}/sheet_fude.parquet' s using (file, fude_id)
       {f"left join '{w}/p4.parquet' l using (file, fude_id)" if has else ''}
       where p.lg is not null""")
-    label = lambda f, s, level, road: ("confident" if level in ("sheet", "block") else level if level in ("estimate", "removed")
+    label = lambda f, s, level, road: ("confident" if level in ("sheet", "block", "adjacent") else level if level in ("estimate", "removed")
                                        else "not_land" if road else sheet_reason((f, s)))
     count, per = {}, {}
     for f, s, level, road in rows:
@@ -296,7 +301,7 @@ def truth(w):
     local = {(f, i): wkb.loads(bytes(g)).centroid.coords[0] for f, i, g in q(f"select file, fude_id, lg from '{w}/p.parquet' where lg is not null")}
     placed = [(l, (f, i), proj(wkb.loads(bytes(g)).centroid).coords[0])
               for f, i, l, g in q(f"""select file, fude_id, level, geometry from '{w}/p4.parquet'
-                where geometry is not null and not overlap and not list_contains({far}, block)""")]
+                where geometry is not null and not hold and not list_contains({far}, block)""")]
     dist = lambda a, b: np.linalg.norm(np.asarray(a) - np.asarray(b), axis=-1)
 
     def accuracy(levels):
@@ -313,7 +318,7 @@ def truth(w):
     for r, uv, xy in sheets:
         t = top1.setdefault(r["reason"], dict(sheets=0, ok=0))
         t["sheets"] += 1; t["ok"] += err(r["p"], uv, xy) <= 5
-    return dict(confident=accuracy({"sheet", "block"}), estimate=accuracy({"estimate"}), sheets_checked=len(sheets),
+    return dict(confident=accuracy({"sheet", "block", "adjacent"}), adjacent=accuracy({"adjacent"}), estimate=accuracy({"estimate"}), sheets_checked=len(sheets),
                 start_within_100m=sum("p0" in r and err(r["p0"], uv, xy) < 100 for r, uv, xy in sheets), top1_by_reason=top1)
 
 

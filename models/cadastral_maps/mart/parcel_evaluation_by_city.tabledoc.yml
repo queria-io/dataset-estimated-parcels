@@ -40,8 +40,8 @@ columns:
       ja: 確信ありの筆の数
       en: Number of parcels marked as confident
     description:
-      ja: parcels の level が sheet か block の筆の数
-      en: Number of parcels whose level in parcels is sheet or block
+      ja: parcels の level が sheet・block・adjacent の筆の数
+      en: Number of parcels whose level in parcels is sheet, block, or adjacent
   - name: estimate_parcels
     title:
       ja: 下の段の筆の数
@@ -49,6 +49,13 @@ columns:
     description:
       ja: parcels の level が estimate の筆の数
       en: Number of parcels whose level in parcels is estimate
+  - name: mappable_parcels
+    title:
+      ja: 地図に重ねる目安の筆の数
+      en: Approximate number of parcels to overlay on a map
+    description:
+      ja: parcels の level が sheet・block で、crosses_building が true でない筆の数。crosses_building が null の市区町村（方法のバージョン 7 まで）では、level が sheet・block の筆をすべて数える
+      en: Number of parcels whose level in parcels is sheet or block and whose crosses_building is not true. For municipalities where crosses_building is null (method version 7 and earlier), all parcels whose level is sheet or block are counted
   - name: share
     title:
       ja: 確信ありの割合

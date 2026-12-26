@@ -3,8 +3,8 @@
 使い方: python evaluate.py <city_code> <placed.parquet>（analyze.py の出力。同じ名前の .chk.pkl も読む）
 出力: 1 行の JSON
   local_parcels   任意座標系の筆の数（分母）
-  confident       確信ありの筆の数（level が block か sheet）。removed の筆は数えない
-  removed         確信ありのうち公開しない筆の数（別のまとまりの確信ありの筆と重なった筆と、地価公示の地点から 5m より離れたまとまりの筆）
+  confident       確信ありの筆の数（level が block・sheet・adjacent）。removed の筆は数えない
+  removed         確信ありのうち公開しない筆の数（analyze.py が hold を付けた筆と、地価公示の地点から 5m より離れたまとまりの筆）
   estimate        下の段の筆の数（level が estimate）
   share           confident / local_parcels
   overlap         確信ありの筆のうち、別の図郭・街区の確信ありの筆と面積の 20% 以上重なる割合
@@ -37,7 +37,7 @@ hits = c.sql(f"""with p as (select *, regexp_replace(replace(coalesce(oaza,''),'
 total = c.sql(f"select count(*) from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()[0][0]
 est = c.sql(f"select count(*) from '{placed}' where level = 'estimate'").fetchall()[0][0]
 far = sorted({h[1] for h in hits if not h[0] and h[3] > 5})
-allc, conf = c.sql(f"select count(*), count(*) filter (not overlap and not list_contains({far}, block)) from '{placed}' where level in ('block','sheet')").fetchall()[0]
+allc, conf = c.sql(f"select count(*), count(*) filter (not hold and not list_contains({far}, block)) from '{placed}' where level in ('block','sheet','adjacent')").fetchall()[0]
 hits, ehits = [h[2:] for h in hits if not h[0]], [h[2:] for h in hits if h[0]]
 bad = pickle.load(open(placed + '.chk.pkl', 'rb'))['bad']
 print(json.dumps(dict(city=city, local_parcels=total, confident=conf, removed=allc - conf, estimate=est, share=round(conf / max(total, 1), 4),

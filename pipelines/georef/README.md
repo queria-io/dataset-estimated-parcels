@@ -1,5 +1,7 @@
 # 位置合わせの手順
 
+自治体の地番図（`municipal_chibanzu`）がある市区町村は、答え合わせに使います。地番図のほうが正確なので、`cities.yml` には足しません。
+
 任意座標系の図面（主に公図）の筆を、建物と道路に合わせて経緯度に置く計算です。`georef.py` の 5 つのコマンドで、市区町村を足す作業と、方法を変えて確かめる作業を進めます。どのコマンドも結果を 1 つの JSON で標準出力に出すので、数字を読んで次のコマンドを決められます。
 
 求め方と確かさの決め方は、リポジトリの [README](../../README.md) にあります。
@@ -71,7 +73,7 @@ $G report 23203 --sheets 40
 | --- | --- | --- |
 | `confident` | 確信ありで置けた（`level` が `sheet` か `block`） | |
 | `estimate` | 下の段で置けた（`level` が `estimate`） | |
-| `removed` | 確信ありの条件は満たしたが、別のまとまりの確信ありの筆と面積の 20% 以上重なったか、地価公示の地点から 5m より離れたまとまりに入っていて、公開しない | |
+| `removed` | 確信ありの条件は満たしたが、README の「公開の基準」（建物・座標の付いた筆・別のまとまりの筆との重なり、地価公示の地点とのずれ）に当たり、公開しない | |
 | `low_margin` | 置き方の 1 位と次点の差が下限に届かない | `truth.top1_by_reason.low_margin` を見る。1 位が正しい図郭が多ければ、候補の選び方か下限を変える余地がある |
 | `few_buildings` | 置いた範囲に建物が 25 棟無い | 農地・山林です。この方法では置けません |
 | `scale` | 次点との差は足りるが、図面の縮尺が 0.97〜1.06 の外 | `sheets_csv` で `scale` を見る。図面が実際と違う大きさで描かれている |
@@ -155,7 +157,7 @@ $G compare /tmp/before /tmp/after
 
 | ファイル | 列 | 中身 |
 | --- | --- | --- |
-| `p.parquet` | `city_code`・`file`・`fude_id`・`oaza`・`chome`・`koaza`・`chiban`・`crs`・`g`・`lg` | 筆。`lg` は図面の中の座標（m、x が東、y が北）の形、`g` は公共座標の筆の経緯度の形 |
+| `p.parquet` | `city_code`・`file`・`fude_id`・`oaza`・`chome`・`koaza`・`chiban`・`crs`・`g`・`lg` | 筆。`lg` は図面の中の座標（m、x が東、y が北）の形、`g` は公共座標の筆の経緯度の形。大字（`oaza`）だけでは町字の形・小地域・地番の点のどれにも当たらず、字（`koaza`）をつなぐと当たる筆は、つないだ名前を `oaza` に入れて `koaza` を空にする |
 | `sheet_fude.parquet` | `file`・`fude_id`・`sheet` | 筆がどの図郭にあるか |
 | `sheet.parquet` | `file`・`sheet` ほか | 図郭の一覧 |
 | `town.parquet` | `oaza`・`chome`・`koaza`・`shape_method`・`g` | 町字の形（経緯度） |
@@ -170,6 +172,7 @@ $G compare /tmp/before /tmp/after
 | スクリプト | 役割 |
 | --- | --- |
 | `georef.py` | 上のコマンド |
+| `calibrate.py` | 確信ありの線（次点との差の下限）を決めるときに、線の引き方ごとの採る筆の数と正しい割合を、地番図で答えの分かる図郭で出す |
 | `run.sh` | `georef.py run` を呼び、公開する形の Parquet・評価の JSON・図を出力ディレクトリに書く。`scripts/georef.sh` が使う |
 | `prepare.py` | 材料を集める |
 | `pass1.py`〜`pass4.py`・`coarse2_run.py` | 1〜4 周目の計算 |
