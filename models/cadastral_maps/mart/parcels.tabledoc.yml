@@ -34,6 +34,7 @@ columns:
     description: 筆が載る図郭（図面 1 枚）。ファイル名・地図番号・ファイルの中の順番を連結したもの
   - name: larger_section_town
     title: 大字
+    description: 登記が町の名前を大字と字に分けて持ち、つないだ名前が今の町の名前になる市区町村（京都市など）では、つないだ名前
   - name: chome
     title: 丁目
   - name: land_number

@@ -157,7 +157,7 @@ $G compare /tmp/before /tmp/after
 
 | ファイル | 列 | 中身 |
 | --- | --- | --- |
-| `p.parquet` | `city_code`・`file`・`fude_id`・`oaza`・`chome`・`koaza`・`chiban`・`crs`・`g`・`lg` | 筆。`lg` は図面の中の座標（m、x が東、y が北）の形、`g` は公共座標の筆の経緯度の形 |
+| `p.parquet` | `city_code`・`file`・`fude_id`・`oaza`・`chome`・`koaza`・`chiban`・`crs`・`g`・`lg` | 筆。`lg` は図面の中の座標（m、x が東、y が北）の形、`g` は公共座標の筆の経緯度の形。大字（`oaza`）だけでは町字の形・小地域・地番の点のどれにも当たらず、字（`koaza`）をつなぐと当たる筆は、つないだ名前を `oaza` に入れて `koaza` を空にする |
 | `sheet_fude.parquet` | `file`・`fude_id`・`sheet` | 筆がどの図郭にあるか |
 | `sheet.parquet` | `file`・`sheet` ほか | 図郭の一覧 |
 | `town.parquet` | `oaza`・`chome`・`koaza`・`shape_method`・`g` | 町字の形（経緯度） |

@@ -10,6 +10,7 @@ import duckdb
 from duckdb_extensions import import_extension
 from lxml import etree
 import pyarrow as pa, pyarrow.parquet as pq
+from core import norm_town
 
 city = sys.argv[1]
 EXT = ['httpfs', 'ducklake', 'spatial']
@@ -58,6 +59,21 @@ if not done('isj.parquet'):
     c.sql(f"""copy (select larger_section_town_and_chome as oaza_chome_name, small_administrative_unit as koaza, block_number,
         longitude as lng, latitude as lat from n.location_reference.blocks
       where substr(local_government_code, 1, 5) = '{city}' and not is_residential_address and is_representative) to 'isj.parquet'""")
+
+# 登記が町の名前を大字と字に分けて持つ市区町村（京都市の「太秦」と「一ノ井町」）では、つないだ名前が町字の形・小地域・地番の点の名前になる。
+# 大字だけではどれにも当たらず、つなぐと当たる筆だけ、つないだ名前を大字に入れて字を空にする。1 度書き換えたあとは何も変わらない
+known = {norm_town(o, ch) for o, ch in c.sql("""select distinct oaza, chome from 'town.parquet' where shape_method <> 'parent_oaza'""").fetchall()}
+known |= {norm_town(n, '') for (n,) in c.sql(f"""select distinct area_name from 'sa.parquet' where key_code like '{city}%'
+  union select distinct oaza_chome_name from 'isj.parquet'""").fetchall()}
+joined = [(o, k) for o, k in c.sql("select distinct oaza, koaza from 'p.parquet' where coalesce(chome, '') = '' and oaza <> '' and koaza <> ''").fetchall()
+          if norm_town(o, '') not in known and norm_town(o + k, '') in known]
+if joined:
+    c.sql("create temp table joined(oaza varchar, koaza varchar)")
+    c.executemany("insert into joined values (?, ?)", joined)
+    c.sql("""copy (select p.* replace (if(j.oaza is null, p.oaza, p.oaza || p.koaza) as oaza, if(j.oaza is null, p.koaza, null) as koaza)
+      from 'p.parquet' p left join joined j on p.oaza = j.oaza and p.koaza = j.koaza and coalesce(p.chome, '') = '') to 'p.joined.parquet'""")
+    os.replace('p.joined.parquet', 'p.parquet')
+print('joined town names', len(joined))
 
 # 図郭: 元の XML の「図郭／筆参照」から取る（cadastral_maps.parcels には無い）
 NS = '{http://www.moj.go.jp/MINJI/tizuxml}'
