@@ -82,7 +82,9 @@ area = shapely.area(polys)
 bad = ov / np.maximum(area, 1) > 0.2
 # 公開しない筆に印（hold）を付ける（block は置き方が同じ筆のまとまりの番号）。公開する形にするとき export.py が除く
 for i in np.where(bad)[0]: rows[at[i]]['hold'] = True
-pub = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"select g from 'p.parquet' where city_code='{city}' and g is not null").fetchall()], dtype=object)
+# 地番が「地区外」「別図」で始まる筆は、座標の付いた図面の余白を表す大きな図形で、土地ではない。そこに任意座標系の図面の筆が入る
+pub = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"""select g from 'p.parquet' where city_code='{city}' and g is not null
+  and not regexp_matches(coalesce(chiban, ''), '^(地区外|別図)')""").fetchall()], dtype=object)
 for i, h, x in zip(where, *fit.check(placed, [rows[i]['block'] for i in where], B, shapely.make_valid(pub))): rows[i].update(hold=rows[i]['hold'] or bool(h), crosses_building=bool(x))
 pq.write_table(pa.Table.from_pylist(rows), out)
 print('confident parcels overlapping another block by >20%% of area: %d of %d (%.1f%%)' % (bad.sum(), len(polys), 100 * bad.mean()))
