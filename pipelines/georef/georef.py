@@ -328,7 +328,7 @@ def report(a):
         return status(a)
     ms = metrics(a.city, w)
     t = truth(w)
-    last = ms[-1]["metrics"] | ({"truth_checked": t["confident"]["checked"], "truth_within_5m": t["confident"].get("within_5m")} if t else {})
+    last = ms[-1]["metrics"] | ({f"truth_{k}": t["confident"].get(k) for k in ("checked", "within_5m", "over_30m")} if t else {})
     chk = json.load(open(os.path.join(w, "check.json")))
     d = dict(city=a.city, version=open(os.path.join(S, "VERSION")).read().strip(), sample_sheets=a.sheets or None,
              files=chk["files"], local_parcels=last["local_parcels"], confident=last["confident"], estimate=last["estimate"],
