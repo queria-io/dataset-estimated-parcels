@@ -327,18 +327,20 @@ def report(a):
     if not os.path.exists(os.path.join(w, "p4.parquet")):
         return status(a)
     ms = metrics(a.city, w)
-    last = ms[-1]["metrics"]
+    t = truth(w)
+    last = ms[-1]["metrics"] | ({"truth_checked": t["confident"]["checked"], "truth_within_5m": t["confident"].get("within_5m")} if t else {})
     chk = json.load(open(os.path.join(w, "check.json")))
     d = dict(city=a.city, version=open(os.path.join(S, "VERSION")).read().strip(), sample_sheets=a.sheets or None,
              files=chk["files"], local_parcels=last["local_parcels"], confident=last["confident"], estimate=last["estimate"],
              share=last["share"], overlap=last["overlap"], anchors_hit=last["anchors_hit"], anchors_5m=last["anchors_5m"],
-             share_by_pass={m["pass"]: m["metrics"]["share"] for m in ms}, parcels_by_reason=reasons(w), truth=truth(w),
+             share_by_pass={m["pass"]: m["metrics"]["share"] for m in ms}, parcels_by_reason=reasons(w), truth=t,
              gate=judge(last), seconds=int(open(os.path.join(w, "seconds")).read()) if os.path.exists(os.path.join(w, "seconds")) else None,
              sheets_csv=os.path.join(w, "sheets.csv"), work=w)
     json.dump(d, open(os.path.join(w, "report.json"), "w"), ensure_ascii=False)
     if a.out:  # 公開する形のファイルと、航空写真に重ねた図
         os.makedirs(a.out, exist_ok=True)
-        open(os.path.join(a.out, f"{a.city}.json"), "w").write(open(os.path.join(w, "metrics.jsonl")).read())
+        open(os.path.join(a.out, f"{a.city}.json"), "w").write(
+            "".join(json.dumps(m, ensure_ascii=False) + "\n" for m in [*ms[:-1], ms[-1] | {"metrics": last}]))
         py("export.py", a.city, os.path.join(a.out, f"{a.city}.parquet"), cwd=w)
         py("figure.py", a.city, os.path.join(a.out, f"{a.city}.parquet"), a.out, cwd=w, log="figure.log")
     return d
