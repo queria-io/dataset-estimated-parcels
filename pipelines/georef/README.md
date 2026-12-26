@@ -59,7 +59,7 @@ $G report 23203 --sheets 40
 | 項目 | 意味 |
 | --- | --- |
 | `share` | 確信ありの筆の割合（`confident` ÷ `local_parcels`） |
-| `share_by_pass` | 1〜4 周目のそれぞれの終わりの `share` |
+| `share_by_pass` | 1〜4 周目のそれぞれの終わりの `share`。`p4` は見直したあと |
 | `overlap` | 確信ありの筆のうち、別の図郭・街区の確信ありの筆と面積の 20% 以上重なる割合 |
 | `anchors_hit`・`anchors_5m` | 確信ありの筆に当たった地価公示・地価調査の地点の数と、そのうち筆から 5m 以内の数 |
 | `adjusted_groups` | 4 周目のあとに `adjust.py` で位置を直した、図郭・街区のまとまりの数 |
@@ -75,7 +75,7 @@ $G report 23203 --sheets 40
 | `confident` | 確信ありで置けた（`level` が `sheet` か `block`） | |
 | `estimate` | 下の段で置けた（`level` が `estimate`） | |
 | `removed` | 確信ありの条件は満たしたが、README の「公開の基準」（建物・座標の付いた筆・別のまとまりの筆との重なり、地価公示の地点とのずれ）に当たり、公開しない | |
-| `low_margin` | 置き方の 1 位と次点の差が下限に届かない。4 周目のあとの見直し（`recheck.py`）で確信ありから外した図郭も含む | `truth.top1_by_reason.low_margin` を見る。1 位が正しい図郭が多ければ、候補の選び方か下限を変える余地がある |
+| `low_margin` | 置き方の 1 位と次点の差が下限に届かない。4 周目のあとの見直し（`recheck.py`）で比べ直しても差がつかなかった図郭と、確信ありから外した図郭 | `truth.top1_by_reason.low_margin` を見る。1 位が正しい図郭が多ければ、候補の選び方か下限を変える余地がある |
 | `few_buildings` | 置いた範囲に建物が 25 棟無い | 農地・山林です。この方法では置けません |
 | `scale` | 次点との差は足りるが、図面の縮尺が 0.97〜1.06 の外 | `sheets_csv` で `scale` を見る。図面が実際と違う大きさで描かれている |
 | `no_start` | 初めの置き方が決まらない | 登記の町字の名前と、町字の形・地番の点の名前の書き方の違いを調べる |
@@ -180,7 +180,7 @@ $G compare /tmp/before /tmp/after
 | `run.sh` | `georef.py run` を呼び、公開する形の Parquet・評価の JSON・図を出力ディレクトリに書く。`scripts/georef.sh` が使う |
 | `prepare.py` | 材料を集める |
 | `pass1.py`〜`pass4.py`・`coarse2_run.py` | 1〜4 周目の計算 |
-| `recheck.py` | 4 周目のあとに、確信ありの図郭・街区を、道路と隣の筆も使って見直す |
+| `recheck.py` | 4 周目のあとに、確信ありの図郭・街区と、次点と差がつかなかった図郭を、道路と隣の筆も使って見直す |
 | `analyze.py`・`evaluate.py` | 周ごとに筆の結果と評価の数字を作る |
 | `fit.py` | 建物と、座標の付いた筆に合わない筆に、公開しない印を付ける |
 | `adjust.py` | 4 周目の `analyze.py` で、公開する確信ありの筆を、まとまりごとのアフィン変換で直す |

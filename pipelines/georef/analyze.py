@@ -90,7 +90,12 @@ np.add.at(ov, a_idx[m], inter)
 area = shapely.area(polys)
 bad = ov / np.maximum(area, 1) > 0.2
 # 公開しない筆に印（hold）を付ける（block は置き方が同じ筆のまとまりの番号）。公開する形にするとき export.py が除く
-for i in np.where(bad)[0]: rows[at[i]]['hold'] = True
+# 見直しの前から公開する筆（was）は、見直しで足した筆との重なりでは除かない
+was = {(r['file'], i) for r in res for i in r.get('was', ())}
+new = np.array([(rows[i]['file'], rows[i]['fude_id']) not in was for i in at], bool)
+seen = new[a_idx[m]] | ~new[b_idx[m]]
+over = np.bincount(a_idx[m][seen], inter[seen], len(polys))
+for i in np.where(over / np.maximum(area, 1) > 0.2)[0]: rows[at[i]]['hold'] = True
 # 地番が「地区外」「別図」で始まる筆は、座標の付いた図面の余白を表す大きな図形で、土地ではない。そこに任意座標系の図面の筆が入る
 pub = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql(f"""select g from 'p.parquet' where city_code='{city}' and g is not null
   and not regexp_matches(coalesce(chiban, ''), '^(地区外|別図)')""").fetchall()], dtype=object)

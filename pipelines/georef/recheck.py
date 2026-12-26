@@ -1,4 +1,4 @@
-"""4 周目のあとに、確信ありの図郭・街区を、道路と隣の筆も使った点数で見直す。
+"""4 周目のあとに、確信ありの図郭・街区と、次点と差がつかなかった図郭を、道路と隣の筆も使った点数で見直す。
 
 2〜4 周目の点数（建物の割合と位置参照情報の点）に、次の 4 つを足して候補を比べ直す。
   road   道路の中心線の点が、筆のすき間（道・水路）に載る割合
@@ -6,24 +6,28 @@
   touch  外形が、すでに置けている隣の図郭の筆と 2m 以内で接する割合
   over   筆の内側の点が、すでに置けている筆に 2m より深く入る割合（引く）
 位置参照情報の点から FAR m 以上離れた確信ありの図郭・街区は、5m より離れた候補との差が GAP 未満なら、確信ありから外す。
+次点と差がつかなかった図郭（analyze.py の reason が low_margin）は、選び直した 1 位と次点との差が GAP 以上なら、確信ありにする。
+ただし、位置参照情報の点にもっと近い候補がある図郭と、置き終わった筆に重なる図郭は足さない。
 
 隣の筆は図面をまたいで見るので、図面で分けた計算（georef.py run --shard）では動かさず、まとめ（merge）で動かす。
 
 使い方: python recheck.py <city_code> <4 周目の筆の結果 .parquet> <出力 .pkl>
 """
-import sys, os, pickle, numpy as np, duckdb, shapely
-from multiprocessing import Pool
+import sys, os, json, pickle, subprocess, numpy as np, duckdb, shapely
+from multiprocessing import get_context
 from rasterio import features, transform as rt
 from scipy import ndimage
 from scipy.spatial import cKDTree
 from shapely import wkb
 from core import *
 from align2 import SheetField, road_points, transform_local
-import align3, align4
+import align3, align4, fit
 
 GAP = 0.12   # 5m より離れた次点との、新しい点数の差の下限
 FAR = 40     # 位置参照情報の点とのずれの平均（m）がこれ以上の、確信ありの図郭・街区を見直す
 WEIGHT = 0.2  # road・gap・touch・over の重み
+CLOSER = 6   # 選んだ置き方より、点とのずれの平均が CLOSER m を超えて小さい候補がある図郭は足さない
+SHEET_OVER = 0.1  # 足す図郭の筆のうち、置き終わった筆と面積の 20% を超えて重なる筆の割合の上限
 TOP = 6      # 手がかりの重み方ごとに、細かく磨く候補の数
 
 city, before, out = sys.argv[1:4]
@@ -106,7 +110,7 @@ def compare(job):
             """置き方 p の手がかりの値。z は p で図面の座標に戻した道路の点"""
             k = ndimage.map_coordinates(F.dom, F.idx(z), order=0, cval=0) > 0
             at = apply(p, centers)
-            return dict(v=float(v), p=p, isj=align4.isj_gap(p, r['pts']), at=at[::max(1, len(at) // 12)],
+            return dict(v=float(v), p=p, p0=p0, isj=align4.isj_gap(p, r['pts']), at=at[::max(1, len(at) // 12)],
                         road=float((ndimage.map_coordinates(F.lab, F.idx(z), order=0, cval=0)[k] == 0).mean()) if k.sum() >= 10 else 0.,
                         gap=float((roads.query(apply(p, gaps))[0] <= 3).mean()) if len(gaps) >= 10 else 0.,
                         touch=float((np.abs(far(apply(p, edge))) <= 2).mean()), over=float((far(apply(p, inside)) < -2).mean()))
@@ -131,14 +135,55 @@ def lead(now, found):
     return max([score(now)] + [score(x) for x in found if not apart(x, now)]) - max([score(x) for x in found if apart(x, now)], default=-1)
 
 
+def pick(found):
+    """候補の 1 位と、5m より離れた次点との点数の差"""
+    best = max(found, key=score); others = [score(x) for x in found if apart(x, best)]
+    return best, score(best) - max(others) if others else 1.
+
+
+def fits(r, best, found):
+    """選び直した置き方を採ってよいか。点とのずれのほか、建物の数と縮尺は analyze.py と同じ条件"""
+    hull = shapely.convex_hull(shapely.union_all([geo[(r['file'], i)] for i in r['ids']]))
+    near = shapely.contains_xy(shapely.transform(hull, lambda a: apply(best['p'], a)), *shapely.get_coordinates(shapely.centroid(B)).T).sum()
+    return best['isj'] - min(x['isj'] for x in found) <= CLOSER and near >= 25 and 0.97 <= best['p'][0] <= 1.06
+
+
+def published():
+    """確信ありで公開する筆と、その図郭・まとまりの番号・形。地価公示の地点から離れたまとまりは除く（export.py と同じ）"""
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'evaluate.py'), city, before], capture_output=True, text=True, check=True)
+    far = json.loads(r.stdout)['anchors_far_blocks']
+    return {(f, i): (s, b, proj(shape(g))) for f, i, s, b, g in q(f"select file, fude_id, sheet, block, geometry from '{before}' where {SURE} and geometry is not null and not list_contains({far}, block)")}
+
+
+def add(chosen, was):
+    """差の大きい図郭から順に、置き終わった筆と重ならないものだけを確信ありにする"""
+    tree = shapely.STRtree(list(was.values())); placed = []
+    for gap, r, best in sorted(chosen, key=lambda x: -x[0]):
+        gs = shapely.make_valid(shapely.transform(np.array([geo[(r['file'], i)] for i in r['ids']], dtype=object), lambda a: apply(best['p'], a)))
+        new = np.array([(r['file'], i) not in was for i in r['ids']])
+        near = tree.geometries[tree.query(shapely.box(*shapely.total_bounds(gs)))]
+        a, f = fit.share(gs, shapely.make_valid(np.array([*near, *placed], dtype=object)), 'parcel')
+        over = np.bincount(a, f, len(gs)) > 0.2
+        if (over & new).sum() > SHEET_OVER * max(new.sum(), 1): continue
+        r.update(p=best['p'], p0=best['p0'], margin=gap, sure=True); placed += list(gs)
+
+
 if __name__ == '__main__':
     away = lambda r, p: align4.isj_gap(p, r['pts']) >= FAR
     doubt = [(n, k) for n, r in enumerate(res) for k, u in [(None, r), *enumerate(r['blocks'])] if u['conf'] and away(r, u['p'])]
-    with Pool(int(os.environ.get('PROCS', 4))) as pool:
-        result = dict(zip(doubt, pool.map(compare, doubt, chunksize=1)))
-    for (n, k), (now, found) in result.items():
+    none = set(q(f"select file, fude_id from '{before}' where level = 'none'"))
+    unsure = [(n, None) for n, r in enumerate(res) if r['reason'] == 'low_margin' and 'join' not in r and any((r['file'], i) in none for i in r['ids'])]
+    with get_context('fork').Pool(int(os.environ.get('PROCS', 4))) as pool:  # 材料は親のものを使い、読み直さない
+        result = pool.map(compare, doubt + unsure, chunksize=1)
+    for (n, k), (now, found) in zip(doubt, result):
         if found and lead(now, found) < GAP:
             u = res[n] if k is None else res[n]['blocks'][k]
             u.update(sure=False, margin=lead(now, found))
-    print(len(doubt), 'confident units rechecked;', sum(u.get('sure') is False for r in res for u in [r, *r['blocks']]), 'dropped')
+    dropped = {(r['sheet'], k) for r in res for k, u in [(-1, r), *enumerate(r['blocks'])] if u.get('sure') is False}
+    # 前から確信ありで公開していて、置き方も変わらない筆
+    was = {k: g for k, (s, b, g) in published().items() if (s, b % 1000 - 1) not in dropped}
+    for r in res: r['was'] = {i for i in r['ids'] if (r['file'], i) in was}
+    chosen = [(res[n], *pick(found), found) for (n, _), (_, found) in zip(unsure, result[len(doubt):]) if found]
+    add([(gap, r, best) for r, best, gap, found in chosen if gap >= GAP and fits(r, best, found)], was)
+    print(len(doubt), 'confident units rechecked;', len(dropped), 'dropped;', len(unsure), 'unsure sheets rechecked;', sum(r.get('sure') is True for r in res), 'added')
     pickle.dump(res, open(out, 'wb'))

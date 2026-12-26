@@ -83,7 +83,8 @@ jobs:
     needs: [plan, run]
     if: always() && needs.plan.result == 'success' && needs.plan.outputs.cities != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # 4 周目のあとの見直しに、筆 100 万の市区町村で 4 並列 3 時間ほど
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       max-parallel: 3
