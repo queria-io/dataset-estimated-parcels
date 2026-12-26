@@ -3,6 +3,11 @@ name: Apply
 # 位置合わせの結果をリリースに置いたあとに呼ぶ（scripts/georef.sh か Georef のワークフローの最後）
 on:
   workflow_dispatch:
+    inputs:
+      allow_shrink:
+        description: この実行だけ、行が大きく減ってよいテーブル（schema.table を空白区切り）。市区町村を意図して外すときに cadastral_maps.parcels を渡す
+        required: false
+        default: ""
 
 concurrency:
   group: sync
@@ -17,5 +22,6 @@ jobs:
     uses: queria-io/dataset-shared/.github/workflows/sync.yml@main
     with:
       dataset_name: estimated_parcels
+      allow_shrink: ${{ inputs.allow_shrink }}
     secrets:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
