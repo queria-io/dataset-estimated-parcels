@@ -1,4 +1,5 @@
-"""2 周目: 確信の持てなかった図郭を、同じ図面の近くの確信ありの図郭・街区の変換から始め直す。"""
+"""2 周目: 確信の持てなかった図郭を、同じ図面の近くの確信ありの図郭・街区の変換から始め直す。
+近くに 3 つ以上あれば、その並びから図郭の中心の位置を見積もった置き方も使う。"""
 import sys, os, hashlib, pickle, numpy as np, duckdb, shapely, time
 from multiprocessing import Pool
 from shapely import wkb
@@ -20,14 +21,24 @@ for r in res:
     for b in r['blocks']:
         if b['conf']:
             units.append((b and r['file'], np.array(shapely.union_all(list(gs[b['mask']])).centroid.coords[0]), b['p']))
+def around(near, cen):
+    """near の図面上の中心と地図上の中心を相似変換で合わせ、図郭の中心 cen の位置を決めた置き方。図郭は図面の中で間を空けて
+    並ぶので、1 つの図郭の変換を離れた図郭に当てるとずれる。回転と縮尺は、近い 3 つの中央値にする"""
+    if len(near) < 3: return []
+    at = apply(fit_similarity(np.array([u[1] for u in near]), np.array([apply(u[2], u[1][None])[0] for u in near])), cen[None])[0]
+    s, th = np.median([u[2][:2] for u in near[:3]], axis=0)
+    p = np.array([s, th, *(at - apply((s, th, 0, 0), cen[None])[0])])
+    return [] if np.linalg.norm(at - apply(near[0][2], cen[None])[0]) < 15 else [p]
+
+
 jobs = []
 for r in res:
     if r['conf'] or r.get('estimate') or any(b['conf'] for b in r['blocks']): continue
     gs = np.array([geo[(r['file'], i)] for i in r['ids']], dtype=object)
     cen = np.array(shapely.union_all(list(gs)).centroid.coords[0])
-    near = sorted([u for u in units if u[0] == r['file']], key=lambda u: np.linalg.norm(u[1] - cen))[:1]
+    near = sorted([u for u in units if u[0] == r['file']], key=lambda u: np.linalg.norm(u[1] - cen))[:8]
     if near:
-        jobs.append((r['file'], r['sheet'], [u[2] for u in near], r['ids'], gs))
+        jobs.append((r['file'], r['sheet'], [near[0][2]] + around(near, cen), r['ids'], gs))
 
 PREV = {(r['file'], r['sheet']): r for r in res}
 
