@@ -11,3 +11,5 @@ models:
     columns:
       - name: city_code
         data_tests: [unique, not_null]
+      - name: mappable_parcels
+        data_tests: [not_null]
