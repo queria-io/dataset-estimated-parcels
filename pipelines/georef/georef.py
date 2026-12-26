@@ -27,7 +27,7 @@ MIN_BUILDINGS = 25  # analyze.py の MINB と同じ
 TRUTH = "municipal_chibanzu"  # 自治体の地番図と筆 ID で対応が付いた区画（Queria の公開データセット）
 CPU_MIN_PER_PARCEL = 0.007  # 目安。国立市 3.6 万筆が 4 並列で 1 時間ほど
 SHARD_PARCELS = 60000  # 分けるときの 1 個あたりの筆の数の目安。4 並列で 2 時間ほど
-PARTS = ["p1.pkl", "p2.pkl", "p3.pkl", "coarse2.pkl", "p4.pkl"]
+PARTS = ["p1.pkl", "p2.pkl", "p3.pkl", "coarse2.pkl", "p4.pkl"]  # 図面ごとに独立している段。残りは市区町村全体でやる
 
 
 def say(*a):
@@ -167,18 +167,22 @@ def subset_dir(base, w, files):
 
 
 def stages(city, procs):
-    analyze = lambda p, *opt: (f"{p}.parquet", ["analyze.py", f"{p}.pkl", city, f"{p}.parquet", *opt], {})
+    analyze = lambda p: (f"{p}.parquet", ["analyze.py", f"{p}.pkl", city, f"{p}.parquet"], {})
     return [("p1.pkl", ["pass1.py", city, "p1.pkl", "", procs], {}), analyze("p1"),
             ("p2.pkl", ["pass2.py", city, "p1.parquet.chk.pkl", "p2.pkl"], {}), analyze("p2"),
             ("p3.pkl", ["pass3.py", city, "p2.parquet.chk.pkl", "p3.pkl"], {}), analyze("p3"),
             ("coarse2.pkl", ["coarse2_run.py", city], {}),
-            ("p4.pkl", ["pass4.py", city, "p3.parquet.chk.pkl", "p4.pkl", "coarse2.pkl"], {"MAXT": "100"}), analyze("p4", "adjust")]
+            ("p4.pkl", ["pass4.py", city, "p3.parquet.chk.pkl", "p4.pkl", "coarse2.pkl"], {"MAXT": "100"}),
+            ("before.parquet", ["analyze.py", "p4.pkl", city, "before.parquet", "adjust"], {}),
+            ("recheck.pkl", ["recheck.py", city, "before.parquet", "recheck.pkl"], {}),
+            ("p4.parquet", ["analyze.py", "recheck.pkl", city, "p4.parquet", "adjust"], {})]
 
 
-def advance(a, w):
-    """まだ無い段を順に作る。掛かった秒数を返す"""
+def advance(a, w, last="p4.parquet"):
+    """まだ無い段を last まで順に作る。掛かった秒数を返す"""
     t0 = time.time()
-    for out, cmd, env in stages(a.city, a.procs):
+    todo = stages(a.city, a.procs)
+    for out, cmd, env in todo[:[o for o, _, _ in todo].index(last) + 1]:
         if not os.path.exists(os.path.join(w, out)):
             say(f"{a.city}: {out}")
             py(*cmd, cwd=w, log=out + ".log", env={"PROCS": str(a.procs), **env})
@@ -195,7 +199,7 @@ def run(a):
     check(a.city, base)
     if a.sheets or n:
         subset_dir(base, w, shard(base, i, n) if n else pick(base, a.sheets))
-    t = advance(a, w)
+    t = advance(a, w, PARTS[-1] if n else "p4.parquet")
     seconds = os.path.join(w, "seconds")
     if not os.path.exists(seconds):
         open(seconds, "w").write(str(t))
@@ -209,7 +213,7 @@ def run(a):
 
 
 def merge(a):
-    """n 個に分けて回した周ごとの結果を 1 つにまとめる。筆ごとのまとめと検査（analyze.py）は市区町村全体でやり直す"""
+    """n 個に分けて回した周ごとの結果を 1 つにまとめる。筆ごとのまとめと検査（analyze.py）と見直し（recheck.py）は市区町村全体でやる"""
     w = a.dir or workdir(a.city, 0, a.work)
     prepare(a.city, w)
     check(a.city, w)

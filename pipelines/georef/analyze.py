@@ -15,6 +15,8 @@ TH = lambda r: (0.1, 0.15) if r['n_isj'] >= MIN_ISJ else (0.2, 0.2)
 TH_LOW = 0.1
 MOVE = 30
 SCALE = (0.97, 1.06)  # 図面の縮尺がこの外に出た置き方は採らない
+# 次点との差が足りるか。recheck.py で見直した図郭・街区は、その結果（sure）に従う
+clear = lambda r, th: r.get('sure', r['margin'] >= th)
 c = duckdb.connect()
 res = [r for r in pickle.load(open(pk, 'rb')) if r.get('ok')]
 B = np.array([proj(wkb.loads(bytes(g))) for (g,) in c.sql("select g from 'b.parquet'").fetchall()], dtype=object)
@@ -36,17 +38,17 @@ def nbuild(p, gs):
 for r in res:
     gs = [geo[(r['file'], i)] for i in r['ids']]
     r['nbuild'] = nbuild(r['p'], gs)
-    r['conf'] = r['margin'] >= TH(r)[0] and r['nbuild'] >= MINB and scale_ok(r['p'])
+    r['conf'] = clear(r, TH(r)[0]) and r['nbuild'] >= MINB and scale_ok(r['p'])
     cu = np.array(shapely.union_all(gs).centroid.coords[0])[None]
     r['move'] = float(np.linalg.norm(apply(r['p0'], cu) - apply(r['p'], cu))) if 'p0' in r else None
-    r['estimate'] = (not r['conf'] and r['margin'] >= TH_LOW and r['nbuild'] >= MINB and scale_ok(r['p'])
+    r['estimate'] = ('sure' not in r and not r['conf'] and r['margin'] >= TH_LOW and r['nbuild'] >= MINB and scale_ok(r['p'])
                      and r['move'] is not None and r['move'] < MOVE)
     # 確信ありにならなかった理由（georef.py report が数える）
     r['reason'] = ('confident' if r['conf'] else 'estimate' if r['estimate'] else 'few_buildings' if r['nbuild'] < MINB
-                   else 'low_margin' if r['margin'] < TH(r)[0] else 'scale')
+                   else 'low_margin' if not clear(r, TH(r)[0]) else 'scale')
     for b in r['blocks']:
         b['nbuild'] = nbuild(b['p'], [gs[k] for k in np.where(b['mask'])[0]])
-        b['conf'] = b['margin'] >= TH(b)[1] and b['nbuild'] >= MINB and scale_ok(b['p'])
+        b['conf'] = clear(b, TH(b)[1]) and b['nbuild'] >= MINB and scale_ok(b['p'])
 # 確信ありの図郭・街区と図面の上でつながった図郭（下の段の図郭も含む）は、同じ変換で置く
 adjacent.join(res, lambda r: [geo[(r['file'], i)] for i in r['ids']])
 meta = {(f, i): (o, ch, cb, g) for f, i, o, ch, cb, g in c.sql(f"select file, fude_id, oaza, chome, chiban, lg from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()}
