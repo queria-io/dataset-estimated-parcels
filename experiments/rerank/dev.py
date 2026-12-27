@@ -9,20 +9,22 @@ import model as M
 
 
 def data(cities, sheets):
+    """答えのある図郭と、答えの足りない図郭（確率だけを出す）"""
     lab = {c: labels(workdir(c, sheets)) for c in cities}
     S = [dict(s, lab=[lab[s['city']][i] for i in s['index']]) for s in M.load(cities, sheets)]
-    S = [s for s in S if s['lab'][0]]
+    for s in S: s['X'] = M.matrix(s['rows']); s['new'] = s['rows'][0]['n_parcels']
+    rest = [s for s in S if not s['lab'][0]]; S = [s for s in S if s['lab'][0]]
     for s in S:
-        s['X'] = M.matrix(s['rows']); s['y'] = np.array([l['err'] <= OK for l in s['lab']]); s['share'] = np.array([l['within5'] / l['n_true'] for l in s['lab']]); s['new'] = s['rows'][0]['n_parcels']
-    return S
+        s['y'] = np.array([l['err'] <= OK for l in s['lab']]); s['share'] = np.array([l['within5'] / l['n_true'] for l in s['lab']])
+    return S, rest
 
 
-def oof(S, make, target='y'):
+def oof(S, make, target='y', rest=()):
     """市ごとに外して学習し、その市の図郭の候補ごとの確率（target が share なら 5m 以内の割合）を返す"""
-    out = [None] * len(S)
+    A = [*S, *rest]; out = [None] * len(A)
     for c in sorted({s['city'] for s in S}):
         tr = [s for s in S if s['city'] != c]; m = make().fit([s['X'] for s in tr], [s[target] for s in tr])
-        for i, s in enumerate(S):
+        for i, s in enumerate(A):
             if s['city'] == c: out[i] = m.predict(s['X'])
     return out
 
@@ -55,9 +57,9 @@ def baseline(S):
 
 if __name__ == '__main__':
     n = int(sys.argv[1]); cities = [c for c in DEV if __import__('os').path.exists(workdir(c, n) + '/cands.pkl')]
-    S = data(cities, n)
+    S, rest = data(cities, n)
     print(len(cities), '市', len(S), '図郭', sum(s['new'] for s in S), '筆; 1 位が正しい', sum(s['y'][0] for s in S), '; 候補に正解', sum(s['y'].any() for s in S))
-    lin, boost, share = oof(S, M.Linear), oof(S, M.Boost), oof(S, M.Share, 'share')
+    lin, boost, share = oof(S, M.Linear, rest=rest), oof(S, M.Boost, rest=rest), oof(S, M.Share, 'share', rest)
     both = [(a + b) / 2 for a, b in zip(lin, boost)]
     res = {'点数の差': baseline(S), '線形': lin, '勾配ブースティング': boost, '2 つの平均': both}
     res = {k: picks(S, v) for k, v in res.items()}
@@ -68,4 +70,6 @@ if __name__ == '__main__':
         table(P, [.02, .04, .06, .08, .1] if name == '点数の差' else [.3, .5, .6, .7, .8, .85, .9, .95])
     for t in (.6, .7, .75, .8, .85):
         print('2 つの平均で 5m 以内の割合の見込みも', t, '以上'); table([x for x in res['2 つの平均'] if x['share'] >= t], [.5, .7, .8, .9])
+    # 答えの足りない図郭の、2 つの平均での選び方（通しの評価で足す）
+    res['答えなし'] = [dict(city=s['city'], file=s['file'], sheet=s['sheet'], k=k, prob=q, share=float(h[k])) for s, p, h in zip(rest, both[len(S):], share[len(S):]) for k, q in [M.choose(p, s['rows'])]]
     pickle.dump(res, open(f'/home/user/work/oof{n}.pkl', 'wb'))
