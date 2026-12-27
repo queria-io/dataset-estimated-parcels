@@ -3,7 +3,7 @@
 使い方: python sample.py <city_code> <図郭の枚数> [並列数]
 答え合わせの数字は report.json に書くだけで、画面に出さない。
 """
-import os, sys, pickle, time, types, subprocess
+import glob, os, sys, pickle, time, types, subprocess
 from cities import GEOREF, WORK, workdir
 
 city, sheets, procs = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1
@@ -29,6 +29,16 @@ def recheck():
     runpy.run_path(os.path.join(GEOREF, 'recheck.py'), run_name='__main__')
 
 
+def seed(w):
+    """枚数の少ない標本で済んだ図郭の計算を使い回す。どの周も図面ごとに独立で、少ない標本の図面は多い標本に必ず入る"""
+    for small in glob.glob(os.path.join(WORK, f'{city}-s*')):
+        if int(small.rsplit('-s', 1)[1]) >= sheets or not os.path.exists(os.path.join(small, 'p4.pkl')): continue
+        for d in glob.glob(os.path.join(small, 'p*.pkl.d')):
+            to = os.path.join(w, os.path.basename(d)); os.makedirs(to, exist_ok=True)
+            for f in os.listdir(d):
+                if not os.path.exists(os.path.join(to, f)): os.link(os.path.join(d, f), os.path.join(to, f))
+
+
 if __name__ == '__main__':
     if os.environ.get('RECHECK_ONLY'):
         recheck(); sys.exit()
@@ -38,6 +48,7 @@ if __name__ == '__main__':
     base, w = os.path.join(WORK, city), workdir(city, sheets)
     a = types.SimpleNamespace(city=city, sheets=sheets, work=WORK, dir=None, out=None, procs=procs)
     G.subset_dir(base, w, G.pick(base, sheets))
+    seed(w)
     t0 = time.time()
     G.advance(a, w, 'before.parquet')
     t1 = time.time()
