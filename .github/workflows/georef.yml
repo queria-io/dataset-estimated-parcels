@@ -39,6 +39,7 @@ jobs:
         run: |
           tag="georef-v$(cat pipelines/georef/VERSION)"
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" --notes "位置合わせの方法 v$(cat pipelines/georef/VERSION) の市区町村ごとの結果"
+          gh release view "$tag-figures" >/dev/null 2>&1 || gh release create "$tag-figures" --title "$tag-figures" --notes "$tag の結果を航空写真に重ねた図"
           have=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .id | xargs -I{} gh api --paginate "repos/$GITHUB_REPOSITORY/releases/{}/assets?per_page=100" --jq '.[].name' | jq -Rcs 'split("\n") | map(select(. != ""))')
           case "$CITY" in
             all) want="" ;;
@@ -106,7 +107,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if uv run --no-sync python pipelines/georef/gate.py out/${{ matrix.city }}.json; then
-            gh release upload "${{ needs.plan.outputs.tag }}" out/${{ matrix.city }}.parquet out/${{ matrix.city }}-*.png --clobber
+            gh release upload "${{ needs.plan.outputs.tag }}" out/${{ matrix.city }}.parquet --clobber
+            gh release upload "${{ needs.plan.outputs.tag }}-figures" out/${{ matrix.city }}.png --clobber
           fi
           gh release upload "${{ needs.plan.outputs.tag }}" out/${{ matrix.city }}.json --clobber
 
