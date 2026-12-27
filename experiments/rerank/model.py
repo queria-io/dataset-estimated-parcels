@@ -92,6 +92,16 @@ class Boost:
     def predict(self, X): return np.mean([m.predict(X) for m in self.m], 0)
 
 
+class Share(Boost):
+    """候補ごとに、5m 以内に入る筆の割合を当てる勾配ブースティング。図郭の置き方は正しくても、図面のゆがみで外れる筆の多さを見る"""
+    P = {**Boost.P, 'objective': 'cross_entropy'}
+
+    def fit(self, Xs, ys):
+        X, y = np.vstack(Xs), np.concatenate(ys).astype(float)
+        self.m = [lgb.train({**self.P, 'seed': s}, lgb.Dataset(X, y, feature_name=NAMES), self.rounds) for s in range(self.seeds)]
+        return self
+
+
 def choose(prob, rows):
     """いちばん確率の高い候補の番号と、その確率。確信ありにできない候補が 1 位なら確率 0"""
     k = int(np.argmax(prob))

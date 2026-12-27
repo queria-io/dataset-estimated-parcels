@@ -1,6 +1,6 @@
 """開発用の市で、1 市ずつ外して学習し、外した市で測る。
 
-使い方: python dev.py <図郭の枚数>   → oof.pkl（図郭ごとの、外した市での確率）と、下限ごとの表
+使い方: python dev.py <図郭の枚数>   → oof<枚数>.pkl（図郭ごとの、外した市での確率）と、下限ごとの表
 """
 import sys, pickle, numpy as np
 from cities import DEV, workdir
@@ -13,15 +13,15 @@ def data(cities, sheets):
     S = [dict(s, lab=[lab[s['city']][i] for i in s['index']]) for s in M.load(cities, sheets)]
     S = [s for s in S if s['lab'][0]]
     for s in S:
-        s['X'] = M.matrix(s['rows']); s['y'] = np.array([l['err'] <= OK for l in s['lab']]); s['new'] = s['rows'][0]['n_parcels']
+        s['X'] = M.matrix(s['rows']); s['y'] = np.array([l['err'] <= OK for l in s['lab']]); s['share'] = np.array([l['within5'] / l['n_true'] for l in s['lab']]); s['new'] = s['rows'][0]['n_parcels']
     return S
 
 
-def oof(S, make):
-    """市ごとに外して学習し、その市の図郭の候補ごとの確率を返す"""
+def oof(S, make, target='y'):
+    """市ごとに外して学習し、その市の図郭の候補ごとの確率（target が share なら 5m 以内の割合）を返す"""
     out = [None] * len(S)
     for c in sorted({s['city'] for s in S}):
-        tr = [s for s in S if s['city'] != c]; m = make().fit([s['X'] for s in tr], [s['y'] for s in tr])
+        tr = [s for s in S if s['city'] != c]; m = make().fit([s['X'] for s in tr], [s[target] for s in tr])
         for i, s in enumerate(S):
             if s['city'] == c: out[i] = m.predict(s['X'])
     return out
@@ -57,8 +57,15 @@ if __name__ == '__main__':
     n = int(sys.argv[1]); cities = [c for c in DEV if __import__('os').path.exists(workdir(c, n) + '/cands.pkl')]
     S = data(cities, n)
     print(len(cities), '市', len(S), '図郭', sum(s['new'] for s in S), '筆; 1 位が正しい', sum(s['y'][0] for s in S), '; 候補に正解', sum(s['y'].any() for s in S))
-    res = {}
-    for name, f in [('点数の差', lambda: baseline(S)), ('線形', lambda: oof(S, M.Linear)), ('勾配ブースティング', lambda: oof(S, M.Boost))]:
-        res[name] = picks(S, f()); print(name, '選んだ候補が正しい図郭', sum(x['ok'] for x in res[name]))
-        table(res[name], [.02, .04, .06, .08, .1] if name == '点数の差' else [.3, .5, .6, .7, .8, .85, .9, .95])
-    pickle.dump(res, open('/home/user/work/oof.pkl', 'wb'))
+    lin, boost, share = oof(S, M.Linear), oof(S, M.Boost), oof(S, M.Share, 'share')
+    both = [(a + b) / 2 for a, b in zip(lin, boost)]
+    res = {'点数の差': baseline(S), '線形': lin, '勾配ブースティング': boost, '2 つの平均': both}
+    res = {k: picks(S, v) for k, v in res.items()}
+    for P in res.values():
+        for x, q in zip(P, share): x['share'] = float(q[x['k']])
+    for name, P in res.items():
+        print(name, '選んだ候補が正しい図郭', sum(x['ok'] for x in P))
+        table(P, [.02, .04, .06, .08, .1] if name == '点数の差' else [.3, .5, .6, .7, .8, .85, .9, .95])
+    for t in (.6, .7, .75, .8, .85):
+        print('2 つの平均で 5m 以内の割合の見込みも', t, '以上'); table([x for x in res['2 つの平均'] if x['share'] >= t], [.5, .7, .8, .9])
+    pickle.dump(res, open(f'/home/user/work/oof{n}.pkl', 'wb'))
