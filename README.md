@@ -167,3 +167,7 @@ WHERE city_code = '13208';
 `cities.yml` に市区町村コードと名前を足して main に入れたあと、`scripts/georef.sh` を動かします。まだ結果の無い市区町村を計算し、公開の基準を満たした結果をリリース（`georef-v<バージョン>`）に置きます。`cities.yml` の全部の市区町村の結果がそろうと、データセットを作り直します。手元で回せないときは、GitHub Actions の Georef を手で動かしても同じことができます。Georef は大きい市区町村を図面で分けて並列に計算します（[位置合わせの手順](pipelines/georef/README.md)の「大きい市区町村を分けて回す」）。
 
 求め方を変えたときは `pipelines/georef/VERSION` を 1 つ上げます。`scripts/georef.sh` が`cities.yml` の市区町村を新しい方法で計算し直します。新しい方法で確信ありの筆が減る市区町村や、公開の基準を満たさない市区町村は、`cities.yml` に `version` を書くと、前のバージョンの結果を使い続けます。どのバージョンの結果かは `cadastral_maps.parcel_evaluation_by_city` の `method_version` にあります。PR には、変える前と後を同じ図面で比べた結果（`georef.py compare` が出す JSON）を書きます。
+
+## ライセンス
+
+このリポジトリのコードのライセンスは [FSL-1.1-MIT](LICENSE.md) です。自分や自社のために使う・動かす・直すのは自由で、同じものを他社向けのサービスとして提供することを禁じます。各バージョンは公開から 2 年たつと MIT License になります。データには適用されません。データの利用条件は、出典の説明を確認してください。
