@@ -3,6 +3,7 @@
 使い方: python nested.py <図郭の枚数>   （先に cuts.sh で dev<枚数>-cut<下限>.csv を作る）
 """
 import sys, csv, numpy as np
+from cities import WORK
 from evaluate import COLS, numbers
 
 CUTS = ['0.7', '0.75', '0.8', '0.85', '0.9', '0.95']
@@ -19,7 +20,7 @@ def middle(ok):
 
 
 if __name__ == '__main__':
-    T = {t: [{k: v if k in COLS[:3] else int(v) for k, v in r.items()} for r in csv.DictReader(open(f'/home/user/work/dev{sys.argv[1]}-cut{t}.csv'))] for t in CUTS}
+    T = {t: [{k: v if k in COLS[:3] else int(v) for k, v in r.items()} for r in csv.DictReader(open(f'{WORK}/dev{sys.argv[1]}-cut{t}.csv'))] for t in CUTS}
     for t in CUTS: print(t, passes(T[t]))
     good = lambda skip=None: [t for t in CUTS if all(passes([r for r in T[t] if r['city'] != skip]))]
     print('全市で決めた下限', middle(good()))

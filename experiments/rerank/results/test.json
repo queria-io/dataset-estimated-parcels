@@ -1,0 +1,490 @@
+{
+ "all": {
+  "parcels": 262588,
+  "old": 38877,
+  "new": 43738,
+  "added": 4870,
+  "lost": 9,
+  "old_n": 29878,
+  "old_5": 28396,
+  "old_30": 95,
+  "new_n": 33466,
+  "new_5": 31749,
+  "new_30": 109,
+  "added_n": 3597,
+  "added_5": 3358,
+  "added_30": 17,
+  "sheets": 3072,
+  "added_sheets": 46,
+  "added_sheets_checked": 32,
+  "gain": {
+   "value": 0.125,
+   "ci": [
+    0.0842,
+    0.1749
+   ]
+  },
+  "diff5": {
+   "value": -0.0017,
+   "ci": [
+    -0.0061,
+    0.0024
+   ]
+  },
+  "rate_old_5": {
+   "value": 0.9504,
+   "ci": [
+    0.9229,
+    0.9724
+   ]
+  },
+  "rate_old_30": {
+   "value": 0.0032,
+   "ci": [
+    0.0017,
+    0.0049
+   ]
+  },
+  "rate_new_5": {
+   "value": 0.9487,
+   "ci": [
+    0.9237,
+    0.9688
+   ]
+  },
+  "rate_new_30": {
+   "value": 0.0033,
+   "ci": [
+    0.002,
+    0.0048
+   ]
+  },
+  "rate_added_5": {
+   "value": 0.9336,
+   "ci": [
+    0.9028,
+    0.9622
+   ]
+  },
+  "rate_added_30": {
+   "value": 0.0047,
+   "ci": [
+    0.0024,
+    0.0075
+   ]
+  }
+ },
+ "cities": {
+  "11222": {
+   "parcels": 37691,
+   "old": 19935,
+   "new": 22137,
+   "added": 2211,
+   "lost": 9,
+   "old_n": 19669,
+   "old_5": 19342,
+   "old_30": 77,
+   "new_n": 21827,
+   "new_5": 21369,
+   "new_30": 89,
+   "added_n": 2167,
+   "added_5": 2032,
+   "added_30": 15,
+   "sheets": 339,
+   "added_sheets": 18,
+   "added_sheets_checked": 18,
+   "gain": {
+    "value": 0.1105,
+    "ci": [
+     0.0554,
+     0.177
+    ]
+   },
+   "diff5": {
+    "value": -0.0044,
+    "ci": [
+     -0.0088,
+     -0.0008
+    ]
+   },
+   "rate_old_5": {
+    "value": 0.9834,
+    "ci": [
+     0.9781,
+     0.9877
+    ]
+   },
+   "rate_old_30": {
+    "value": 0.0039,
+    "ci": [
+     0.0019,
+     0.0064
+    ]
+   },
+   "rate_new_5": {
+    "value": 0.979,
+    "ci": [
+     0.9727,
+     0.9846
+    ]
+   },
+   "rate_new_30": {
+    "value": 0.0041,
+    "ci": [
+     0.0023,
+     0.0063
+    ]
+   },
+   "rate_added_5": {
+    "value": 0.9377,
+    "ci": [
+     0.9104,
+     0.9684
+    ]
+   },
+   "rate_added_30": {
+    "value": 0.0069,
+    "ci": [
+     0.0036,
+     0.0109
+    ]
+   }
+  },
+  "22211": {
+   "parcels": 35936,
+   "old": 6686,
+   "new": 7652,
+   "added": 966,
+   "lost": 0,
+   "old_n": 5512,
+   "old_5": 5378,
+   "old_30": 9,
+   "new_n": 6334,
+   "new_5": 6165,
+   "new_30": 9,
+   "added_n": 822,
+   "added_5": 787,
+   "added_30": 0,
+   "sheets": 475,
+   "added_sheets": 11,
+   "added_sheets_checked": 10,
+   "gain": {
+    "value": 0.1445,
+    "ci": [
+     0.0562,
+     0.2813
+    ]
+   },
+   "diff5": {
+    "value": -0.0024,
+    "ci": [
+     -0.0098,
+     0.0015
+    ]
+   },
+   "rate_old_5": {
+    "value": 0.9757,
+    "ci": [
+     0.9681,
+     0.9822
+    ]
+   },
+   "rate_old_30": {
+    "value": 0.0016,
+    "ci": [
+     0.0002,
+     0.0039
+    ]
+   },
+   "rate_new_5": {
+    "value": 0.9733,
+    "ci": [
+     0.9646,
+     0.9812
+    ]
+   },
+   "rate_new_30": {
+    "value": 0.0014,
+    "ci": [
+     0.0002,
+     0.0034
+    ]
+   },
+   "rate_added_5": {
+    "value": 0.9574,
+    "ci": [
+     0.9249,
+     0.9883
+    ]
+   },
+   "rate_added_30": {
+    "value": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "26209": {
+   "parcels": 40314,
+   "old": 4686,
+   "new": 5056,
+   "added": 370,
+   "lost": 0,
+   "old_n": 4645,
+   "old_5": 3627,
+   "old_30": 9,
+   "new_n": 5011,
+   "new_5": 3990,
+   "new_30": 10,
+   "added_n": 366,
+   "added_5": 363,
+   "added_30": 1,
+   "sheets": 426,
+   "added_sheets": 2,
+   "added_sheets_checked": 2,
+   "gain": {
+    "value": 0.079,
+    "ci": [
+     0.0,
+     0.2498
+    ]
+   },
+   "diff5": {
+    "value": 0.0154,
+    "ci": [
+     0.0,
+     0.0478
+    ]
+   },
+   "rate_old_5": {
+    "value": 0.7808,
+    "ci": [
+     0.6289,
+     0.9068
+    ]
+   },
+   "rate_old_30": {
+    "value": 0.0019,
+    "ci": [
+     0.0007,
+     0.0035
+    ]
+   },
+   "rate_new_5": {
+    "value": 0.7962,
+    "ci": [
+     0.6471,
+     0.9154
+    ]
+   },
+   "rate_new_30": {
+    "value": 0.002,
+    "ci": [
+     0.0008,
+     0.0035
+    ]
+   },
+   "rate_added_5": {
+    "value": 0.9918,
+    "ci": [
+     0.9821,
+     0.9935
+    ]
+   },
+   "rate_added_30": {
+    "value": 0.0027,
+    "ci": [
+     0.0,
+     0.0179
+    ]
+   }
+  },
+  "27228": {
+   "parcels": 61120,
+   "old": 0,
+   "new": 245,
+   "added": 245,
+   "lost": 0,
+   "old_n": 0,
+   "old_5": 0,
+   "old_30": 0,
+   "new_n": 242,
+   "new_5": 176,
+   "new_30": 1,
+   "added_n": 242,
+   "added_5": 176,
+   "added_30": 1,
+   "sheets": 396,
+   "added_sheets": 2,
+   "added_sheets_checked": 2,
+   "gain": {
+    "value": null,
+    "ci": null
+   },
+   "diff5": {
+    "value": null,
+    "ci": null
+   },
+   "rate_old_5": {
+    "value": null,
+    "ci": null
+   },
+   "rate_old_30": {
+    "value": null,
+    "ci": null
+   },
+   "rate_new_5": {
+    "value": 0.7273,
+    "ci": [
+     0.5246,
+     0.7956
+    ]
+   },
+   "rate_new_30": {
+    "value": 0.0041,
+    "ci": [
+     0.0,
+     0.0164
+    ]
+   },
+   "rate_added_5": {
+    "value": 0.7273,
+    "ci": [
+     0.5246,
+     0.7956
+    ]
+   },
+   "rate_added_30": {
+    "value": 0.0041,
+    "ci": [
+     0.0,
+     0.0164
+    ]
+   }
+  },
+  "29201": {
+   "parcels": 46441,
+   "old": 4126,
+   "new": 4369,
+   "added": 243,
+   "lost": 0,
+   "old_n": 52,
+   "old_5": 49,
+   "old_30": 0,
+   "new_n": 52,
+   "new_5": 49,
+   "new_30": 0,
+   "added_n": 0,
+   "added_5": 0,
+   "added_30": 0,
+   "sheets": 759,
+   "added_sheets": 4,
+   "added_sheets_checked": 0,
+   "gain": {
+    "value": 0.0589,
+    "ci": [
+     0.0074,
+     0.1575
+    ]
+   },
+   "diff5": {
+    "value": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "rate_old_5": {
+    "value": 0.9423,
+    "ci": [
+     0.9333,
+     1.0
+    ]
+   },
+   "rate_old_30": {
+    "value": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "rate_new_5": {
+    "value": 0.9423,
+    "ci": [
+     0.9333,
+     1.0
+    ]
+   },
+   "rate_new_30": {
+    "value": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "rate_added_5": {
+    "value": null,
+    "ci": null
+   },
+   "rate_added_30": {
+    "value": null,
+    "ci": null
+   }
+  },
+  "34207": {
+   "parcels": 41086,
+   "old": 3444,
+   "new": 4279,
+   "added": 835,
+   "lost": 0,
+   "old_n": 0,
+   "old_5": 0,
+   "old_30": 0,
+   "new_n": 0,
+   "new_5": 0,
+   "new_30": 0,
+   "added_n": 0,
+   "added_5": 0,
+   "added_30": 0,
+   "sheets": 677,
+   "added_sheets": 9,
+   "added_sheets_checked": 0,
+   "gain": {
+    "value": 0.2425,
+    "ci": [
+     0.0899,
+     0.5063
+    ]
+   },
+   "diff5": {
+    "value": null,
+    "ci": null
+   },
+   "rate_old_5": {
+    "value": null,
+    "ci": null
+   },
+   "rate_old_30": {
+    "value": null,
+    "ci": null
+   },
+   "rate_new_5": {
+    "value": null,
+    "ci": null
+   },
+   "rate_new_30": {
+    "value": null,
+    "ci": null
+   },
+   "rate_added_5": {
+    "value": null,
+    "ci": null
+   },
+   "rate_added_30": {
+    "value": null,
+    "ci": null
+   }
+  }
+ }
+}

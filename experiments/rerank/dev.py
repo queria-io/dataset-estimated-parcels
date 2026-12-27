@@ -3,7 +3,7 @@
 使い方: python dev.py <図郭の枚数>   → oof<枚数>.pkl（図郭ごとの、外した市での確率）と、下限ごとの表
 """
 import sys, pickle, numpy as np
-from cities import DEV, workdir
+from cities import DEV, WORK, workdir
 from label import labels, OK
 import model as M
 
@@ -72,4 +72,4 @@ if __name__ == '__main__':
         print('2 つの平均で 5m 以内の割合の見込みも', t, '以上'); table([x for x in res['2 つの平均'] if x['share'] >= t], [.5, .7, .8, .9])
     # 答えの足りない図郭の、2 つの平均での選び方（通しの評価で足す）
     res['答えなし'] = [dict(city=s['city'], file=s['file'], sheet=s['sheet'], k=k, prob=q, share=float(h[k])) for s, p, h in zip(rest, both[len(S):], share[len(S):]) for k, q in [M.choose(p, s['rows'])]]
-    pickle.dump(res, open(f'/home/user/work/oof{n}.pkl', 'wb'))
+    pickle.dump(res, open(f'{WORK}/oof{n}.pkl', 'wb'))
