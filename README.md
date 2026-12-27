@@ -144,9 +144,9 @@ WHERE city_code = '13208';
 
 市区町村ごとに、収録した筆を航空写真に重ねた図をリリース（`georef-v<バージョン>`）に置いています。`<市区町村コード>-overview.png` が市区町村全体、`<市区町村コード>-sheet-<n>.png` が図郭（図面 1 枚）ごとの図です。図郭は乱数の種を固定して選んでおり、収録する筆の多いものだけを選んではいません。黄色の線が確信ありの筆（`sheet`・`block`・`adjacent`）、橙色の線が `estimate` の筆、水色の線が位置合わせに使った建物です。建物が筆の中に収まり、筆の境が道や塀に沿っていれば、位置が合っています。
 
-国立市の図郭の例:
+浜松市中央区の図郭の例:
 
-![国立市の図郭の例](https://github.com/queria-io/dataset-estimated-parcels/releases/download/georef-v1/13215-sheet-1.png)
+![浜松市中央区の図郭の例](images/sheet-example.jpg)
 
 ## 出典と利用条件
 
