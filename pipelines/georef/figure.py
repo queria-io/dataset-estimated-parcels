@@ -1,9 +1,10 @@
 """収録する筆を航空写真に重ねた図を作る。目で見て、建物が筆の中に収まっているかを確かめるため。
 
 使い方: python figure.py <city_code> <出力 .parquet（export.py が書く）> <出力ディレクトリ> [図郭の数（既定 4）]
-作るもの: <city_code>-overview.png（市区町村全体）、<city_code>-sheet-<n>.png（図郭ごと。乱数の種を固定して選ぶ）
+作るもの: <city_code>.png（市区町村全体と、図郭ごとの図を 1 枚に並べる。図郭は乱数の種を固定して選ぶ）
 背景は地理院タイル（全国最新写真（シームレス））、水色の線は位置合わせに使った建物、黄色の線は収録する筆
 """
+import io
 import math
 import os
 import sys
@@ -63,7 +64,8 @@ def outline(ax, geoms, color, lw):
                 ax.plot(a[:, 0], a[:, 1], color=color, lw=lw)
 
 
-def draw(parcels, est, buildings, bounds, z, title, out):
+def draw(parcels, est, buildings, bounds, z, title):
+    """図を 1 つ描いて画像で返す"""
     lon0, lat0, lon1, lat1 = bounds
     img, ext = photo(lon0, lat0, lon1, lat1, z)
     fig, ax = plt.subplots(figsize=(10, 10))
@@ -82,8 +84,19 @@ def draw(parcels, est, buildings, bounds, z, title, out):
     ax.set_yticks([])
     ax.set_title(title, fontsize=10)
     ax.set_xlabel(CREDIT, fontsize=7)
+    out = io.BytesIO()
     fig.savefig(out, dpi=90, bbox_inches="tight")
     plt.close(fig)
+    return Image.open(out).convert("RGB")
+
+
+def tiled(images, columns=3):
+    """図を左上から順に並べて 1 枚にする"""
+    w, h = (max(i.size[k] for i in images) for k in (0, 1))
+    sheet = Image.new("RGB", (w * min(columns, len(images)), h * -(-len(images) // columns)), "white")
+    for k, i in enumerate(images):
+        sheet.paste(i, (k % columns * w, k // columns * h))
+    return sheet
 
 
 def main():
@@ -99,19 +112,20 @@ def main():
     parcels = np.array([wkb.loads(bytes(g)) for _, _, g in rows], dtype=object)
     buildings = np.array([wkb.loads(bytes(g)) for (g,) in c.sql("select g from 'b.parquet'").fetchall()], dtype=object)
     b = shapely.total_bounds(parcels)
-    draw(parcels, est, None, (b[0] - 0.002, b[1] - 0.002, b[2] + 0.002, b[3] + 0.002), 15,
-         f"{city}  {len(parcels):,} parcels", f"{outdir}/{city}-overview.png")
+    images = [draw(parcels, est, None, (b[0] - 0.002, b[1] - 0.002, b[2] + 0.002, b[3] + 0.002), 15,
+                   f"{city}  {len(parcels):,} parcels")]
     # 収録する筆が 30 以上ある図郭から、乱数の種を固定して選ぶ
     names, counts = np.unique(sheets, return_counts=True)
     pool = sorted(names[counts >= 30])
     pick = np.random.default_rng(0).choice(len(pool), min(n, len(pool)), replace=False)
-    for k, i in enumerate(sorted(pick), 1):
+    for i in sorted(pick):
         m = sheets == pool[i]
         g = parcels[m]
         b = shapely.total_bounds(g)
         d = 25 / 111000
-        draw(g, est[m], buildings, (b[0] - d * 1.2, b[1] - d, b[2] + d * 1.2, b[3] + d), 18,
-             f"{city}  sheet {pool[i].split('#')[1]}  {len(g)} parcels", f"{outdir}/{city}-sheet-{k}.png")
+        images.append(draw(g, est[m], buildings, (b[0] - d * 1.2, b[1] - d, b[2] + d * 1.2, b[3] + d), 18,
+                           f"{city}  sheet {pool[i].split('#')[1]}  {len(g)} parcels"))
+    tiled(images).save(f"{outdir}/{city}.png")
 
 
 if __name__ == "__main__":

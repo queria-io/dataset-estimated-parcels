@@ -12,6 +12,8 @@ WORK=${WORK:-$HOME/.cache/estimated-parcels}
 export PROCS=${PROCS:-$(getconf _NPROCESSORS_ONLN)} PY=python
 gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 ||
   gh release create "$TAG" -R "$REPO" --title "$TAG" --notes "位置合わせの方法 v${TAG#georef-v} の市区町村ごとの結果"
+gh release view "$TAG-figures" -R "$REPO" >/dev/null 2>&1 ||
+  gh release create "$TAG-figures" -R "$REPO" --title "$TAG-figures" --notes "$TAG の結果を航空写真に重ねた図"
 HAVE=$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name')
 uv sync --group georef -q
 CITIES=("$@")
@@ -20,7 +22,8 @@ for C in "${CITIES[@]}"; do
   if grep -qx "$C.parquet" <<<"$HAVE"; then echo "$C: already in $TAG"; continue; fi
   uv run --no-sync pipelines/georef/run.sh "$C" "$WORK/$TAG/$C" "$WORK/$TAG/out"
   if uv run --no-sync python pipelines/georef/gate.py "$WORK/$TAG/out/$C.json"; then
-    gh release upload "$TAG" -R "$REPO" "$WORK/$TAG/out/$C".{parquet,json} "$WORK/$TAG/out/$C"-*.png --clobber
+    gh release upload "$TAG" -R "$REPO" "$WORK/$TAG/out/$C".{parquet,json} --clobber
+    gh release upload "$TAG-figures" -R "$REPO" "$WORK/$TAG/out/$C.png" --clobber
   fi
 done
 scripts/apply.sh
