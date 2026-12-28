@@ -28,10 +28,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
-      cities: ${{ steps.plan.outputs.cities }}
-      shards: ${{ steps.plan.outputs.shards }}
+      cities: ${{ steps.sheets.outputs.cities }}
+      shards: ${{ steps.sheets.outputs.shards }}
     steps:
       - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --only-group georef
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,6 +54,19 @@ jobs:
           echo "cities=$(jq -c .cities <<<"$plan")" >> "$GITHUB_OUTPUT"
           echo "shards=$(jq -c .shards <<<"$plan")" >> "$GITHUB_OUTPUT"
           jq -c '{cities, left, shards: (.shards | length)}' <<<"$plan"
+      # 図郭の表を市区町村ごとに 1 回だけ作ってリリースに置く。用意できなかった市区町村は、この実行では計算しない
+      - id: sheets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CITIES: ${{ steps.plan.outputs.cities }}
+          SHARDS: ${{ steps.plan.outputs.shards }}
+        run: |
+          gh release view georef-sheets >/dev/null 2>&1 || gh release create georef-sheets --title georef-sheets --notes "登記所備付地図の図郭の一覧と、図郭と筆の対応（市区町村ごと）"
+          result=$(uv run --no-sync python pipelines/georef/sheets.py $(jq -r '.[]' <<<"$CITIES") --out sheets)
+          find sheets -name '*.parquet' -print0 | xargs -0r gh release upload georef-sheets --clobber
+          jq -r '.failed | to_entries[] | "::error::\(.key): 図郭の表を用意できない（\(.value)）"' <<<"$result"
+          echo "cities=$(jq -c .ready <<<"$result")" >> "$GITHUB_OUTPUT"
+          echo "shards=$(jq -c --argjson r "$result" 'map(select(.city | IN($r.ready[])))' <<<"$SHARDS")" >> "$GITHUB_OUTPUT"
 
   run:
     needs: plan
