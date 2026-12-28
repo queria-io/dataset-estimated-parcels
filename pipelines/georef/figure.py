@@ -15,13 +15,19 @@ import numpy as np
 import requests
 import shapely
 from PIL import Image
+from requests.adapters import HTTPAdapter
 from shapely import wkb
+from urllib3.util import Retry
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 TILE = "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg"
 CREDIT = "Background: GSI Tiles (seamlessphoto)  Buildings: GSI Optimal Vector Tiles"
+
+# 通信が途中で切れたときだけ、間をあけて取り直す
+HTTP = requests.Session()
+HTTP.mount("https://", HTTPAdapter(max_retries=Retry(total=5, status=0, backoff_factor=1, respect_retry_after_header=False)))
 
 
 def tile_xy(lon, lat, z):
@@ -44,7 +50,7 @@ def photo(lon0, lat0, lon1, lat1, z):
         for j, y in enumerate(ys):
             f = f"tiles/{z}_{x}_{y}.jpg"
             if not os.path.exists(f):
-                r = requests.get(TILE.format(z=z, x=x, y=y), timeout=30)
+                r = HTTP.get(TILE.format(z=z, x=x, y=y), timeout=30)
                 with open(f, "wb") as fh:
                     fh.write(r.content if r.ok else b"")
             try:
