@@ -5,10 +5,13 @@
 isj.parquet（位置参照情報の地番の点）、sheet.parquet・sheet_fude.parquet（図郭と筆の対応）、
 anchors.json（地価公示の地番つきの地点）
 """
-import sys, os, io, json, zipfile, urllib.request, math
+import sys, os, io, json, zipfile, math
 import duckdb
+import requests
 from duckdb_extensions import import_extension
 from lxml import etree
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 import pyarrow as pa, pyarrow.parquet as pq
 from core import norm_town
 
@@ -23,6 +26,16 @@ for alias, ds in [('g', 'geospatial'), ('gsi', 'gsi'), ('n', 'nlftp'), ('e', 'e_
     # データファイルは tables/ にある。メタデータの data_path が古い場所を指すことがあるので、渡して上書きする
     c.sql(f"""ATTACH 'ducklake:https://data.queria.io/{ds}/metadata.db' AS {alias}
       (READ_ONLY, DATA_PATH 'https://data.queria.io/datasets/queria/{ds}/tables/', OVERRIDE_DATA_PATH true)""")
+
+# 通信が途中で切れたときと、サーバーが混み合っているとき（502・503・504）は、間をあけて取り直す
+HTTP = requests.Session()
+HTTP.mount('https://', HTTPAdapter(max_retries=Retry(
+    total=5, status_forcelist=(502, 503, 504), backoff_factor=2, respect_retry_after_header=False)))
+
+def download(url):
+    r = HTTP.get(url, timeout=120)
+    r.raise_for_status()
+    return r.content
 
 def done(f): return os.path.exists(f) and os.path.getsize(f) > 0
 
@@ -96,7 +109,7 @@ if not done('sheet_fude.parquet'):
     local = {f for (f,) in c.sql("select distinct file from 'p.parquet' where crs = '任意座標系'").fetchall()}
     rows, sh = [], []
     for (url,) in c.sql(f"select source_url from g.cadastral_maps.source_files where city_code = '{city}'").fetchall():
-        outer = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(url).read()))
+        outer = zipfile.ZipFile(io.BytesIO(download(url)))
         for n in outer.namelist():
             blobs = [(n, outer.read(n))]
             if n.endswith('.zip'):
