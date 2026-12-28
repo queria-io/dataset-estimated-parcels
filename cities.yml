@@ -5,14 +5,29 @@ cities:
   - code: "09204"
     name: 佐野市
     version: "12"
+  - code: "10204"
+    name: 伊勢崎市
+    version: "12"
+  - code: "11202"
+    name: 熊谷市
+    version: "12"
   - code: "11203"
     name: 川口市
+    version: "12"
+  - code: "11208"
+    name: 所沢市
+    version: "12"
+  - code: "11214"
+    name: 春日部市
     version: "12"
   - code: "11227"
     name: 朝霞市
     version: "12"
   - code: "12207"
     name: 松戸市
+    version: "12"
+  - code: "12208"
+    name: 野田市
     version: "12"
   - code: "12210"
     name: 茂原市
@@ -47,8 +62,17 @@ cities:
   - code: "22138"
     name: 浜松市中央区
     version: "12"
+  - code: "22203"
+    name: 沼津市
+    version: "12"
+  - code: "22207"
+    name: 富士宮市
+    version: "12"
   - code: "22210"
     name: 富士市
+    version: "12"
+  - code: "23201"
+    name: 豊橋市
     version: "12"
   - code: "23202"
     name: 岡崎市
@@ -56,12 +80,21 @@ cities:
   - code: "23203"
     name: 一宮市
     version: "12"
+  - code: "23206"
+    name: 春日井市
+    version: "12"
   - code: "23207"
     name: 豊川市
+    version: "12"
+  - code: "23213"
+    name: 西尾市
     version: "12"
   - code: "23214"
     name: 蒲郡市
     version: "12"
   - code: "23231"
     name: 田原市
+    version: "12"
+  - code: "24202"
+    name: 四日市市
     version: "12"
