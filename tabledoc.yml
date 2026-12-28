@@ -23,11 +23,18 @@ description:
     - Small area boundaries from the Portal Site of Official Statistics of Japan (e-Stat) are used for alignment
     - Land price data (Land Price Publication and Prefectural Land Price Survey) from the Real Estate Information Library of the Ministry of Land, Infrastructure, Transport and Tourism are used for alignment and evaluation
 topics:
-  - 公図
-  - 地番
-  - 筆
-  - 登記所備付地図
-  - 土地
+  ja:
+    - 公図
+    - 地番
+    - 筆
+    - 登記所備付地図
+    - 土地
+  en:
+    - cadastral maps
+    - lot numbers
+    - land parcels
+    - registry office maps
+    - land
 language: ja
 licenses:
   - CC-BY-4.0
