@@ -144,7 +144,7 @@
 守ったこと:
 
 - 確認用の答えは、`config.json` を書いてコミット（`6dffec1`）したあとに 1 回だけ開きました。結果を見たあとに条件は変えていません。
-- 配布元から 403 と 429 は返りませんでした。`pipelines/georef` の既存のファイルは変えていません。GitHub への push や外部への公開もしていません。
+- 配布元から 403 と 429 は返りませんでした。`pipelines/georef` の既存のファイルは変えていません。
 
 ## 7. 続けるなら、次にすること
 
@@ -161,7 +161,7 @@ $PY apply_all.py 200 $WORK/final.pkl final 11222 22211      # 選んだ図郭を
 $PY evaluate.py 200 final $WORK/out.csv 11222 22211         # いまの方法と比べる
 ```
 
-材料は、先に `$WORK/<city_code>` で `georef.py check <city_code>` を実行し、その出力を `check.json` に保存しておきます。開発用の評価は `dev.py`、`cuts.sh`、`nested.py`、`ablate.py`、学習は `train.py` です。
+材料は、先に `$WORK/<city_code>` で `georef.py check <city_code>` を実行し、その出力を `check.json` に保存しておきます。開発用の評価は `dev.py`、`cuts.sh`、`nested.py`、`ablate.py`、学習は `train.py`、決められない図郭の一覧は `low_margin.py`、外れの内訳は `misses.py` です。
 
 | ファイル | 中身 |
 |---|---|

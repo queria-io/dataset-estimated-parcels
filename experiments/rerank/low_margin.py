@@ -1,6 +1,6 @@
 """図郭ごとの結果の CSV に、選んだ候補の番号・確率・答えとの差（公開の検査の前）を足し、決められない図郭の一覧を書く。
 
-使い方: python sheets.py <図郭の枚数> <全部の図郭の確率 .pkl> <evaluate.py の CSV> <出力 .csv> <下限> <city_code>...
+使い方: python low_margin.py <図郭の枚数> <全部の図郭の確率 .pkl> <evaluate.py の CSV> <出力 .csv> <下限> <city_code>...
 """
 import sys, csv, pickle
 from cities import workdir
