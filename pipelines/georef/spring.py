@@ -4,7 +4,8 @@
   1. 未解決の街区（8 筆以上）ごとに、図郭の初めの置き方（p0）と上位候補から独立に相似変換の候補を探す
   2. 2 街区以上で、どの 2 つの街区も、相対位置のずれ 15m 以内・回転差 6 度以内・縮尺比 6% 以内で、重ならない組み合わせを選ぶ。
      同じ図郭にすでに確信ありの街区があれば、その街区とも同じ条件で比べる。
-     見直しで外した置き方と、位置参照情報の点から FAR m 以上離れた置き方は選ばない（次点との差には数える）
+     見直しで外した置き方は選ばない。確信ありの街区が無い図郭では、位置参照情報の点から FAR m 以上離れた置き方も選ばない
+     （どちらも、次点との差には数える）
   3. 選んだ街区に仮のアフィン仕上げ（adjust.solve）を当て、建物の面積収まり・バネずれ・既存筆との重なり等から
      spring_model.json（experiments/spring で学習した線形モデル）で正しい確率を出す
   4. 確率が閾値以上で既存筆と重ならない図郭の街区だけを、確信あり（sure=True, spring=True）として足す
@@ -28,7 +29,7 @@ SCALE = (0.97, 1.06)
 D_MAX = 15.0        # 街区ペアの対称相対位置ずれの上限（m）
 DTH_MAX = 6.0       # 街区ペアの回転角差の上限（度）
 DS_MAX = 0.06       # 街区ペアの縮尺比（log）の上限
-HULL_OVER = 0.15    # 街区ペアの外形が重なってよい割合（小さいほうの面積に対して）
+HULL_OVER = 0.15    # 街区ペアの外形が、図面の上より余分に重なってよい割合（小さいほうの面積に対して）
 FAR = 40.0          # 位置参照情報の点とのずれの平均（m）の上限。recheck.py の FAR と同じ
 APART = 5.0         # 置き方がこれ（m）以下しか離れていなければ、同じ置き方とみなす
 LAM = 0.008         # 相対位置ずれ 1m あたりの減点
@@ -101,8 +102,8 @@ def same_place(p, o, uv):
     return np.median(np.linalg.norm(apply(p, uv) - apply(o, uv), axis=1)) <= APART
 
 
-def block_candidates(g, p0s, pts, rejected, maxt=50, top_k=15):
-    """街区 1 つの置き方の候補。rejected は見直しで外した置き方。同じ所と、点から遠い所の候補には allowed=False を付ける"""
+def block_candidates(g, p0s, pts, rejected, far, maxt=50, top_k=15):
+    """街区 1 つの置き方の候補。rejected は見直しで外した置き方。同じ所と、点から far m 以上離れた所の候補には allowed=False を付ける"""
     dom = shapely.convex_hull(shapely.union_all(list(g))).buffer(5)
     F = SheetField(g, dom, pad=maxt + 20)
     uv = np.array([[x.centroid.x, x.centroid.y] for x in g])
@@ -126,7 +127,7 @@ def block_candidates(g, p0s, pts, rejected, maxt=50, top_k=15):
             continue
         pos = apply(p, uv)
         if all(np.median(np.linalg.norm(pos - apply(o['p'], uv), axis=1)) > 3.0 for o in out_c):
-            allowed = align4.isj_gap(p, pts) < FAR and not any(same_place(p, o, uv) for o in rejected)
+            allowed = align4.isj_gap(p, pts) < far and not any(same_place(p, o, uv) for o in rejected)
             out_c.append(dict(score=float(sc), spr=v, p=p, nbuild=nbuild(p, g), allowed=allowed))
             if len(out_c) >= top_k:
                 break
@@ -143,15 +144,15 @@ def rel_err(pa, ca, pb, cb):
 
 
 def place(p, hull, cen):
-    """置いた街区。ほかの街区と比べるための、変換・図面の上の重心・置いた外形"""
-    return p, cen, shapely.transform(hull, lambda a: apply(p, a))
+    """置いた街区。ほかの街区と比べるための、変換・図面の上の重心・置いた外形・図面の上の外形"""
+    return p, cen, shapely.transform(hull, lambda a: apply(p, a)), hull
 
 
 def agree(a, b):
-    """置いた街区 a・b の相対位置が図面と合い、重ならないか"""
+    """置いた街区 a・b の相対位置が図面と合い、重ならないか。入り組んだ街区は図面の上でも凸包が重なるので、その分は引く"""
     d, dth, ds = rel_err(*a[:2], *b[:2])
-    return (d <= D_MAX and dth <= DTH_MAX and ds <= DS_MAX
-            and a[2].intersection(b[2]).area <= HULL_OVER * min(a[2].area, b[2].area))
+    over = lambda k: a[k].intersection(b[k]).area / min(a[k].area, b[k].area)
+    return d <= D_MAX and dth <= DTH_MAX and ds <= DS_MAX and over(2) - over(3) <= HULL_OVER
 
 
 def next_gap(c, cands, cen):
@@ -260,7 +261,7 @@ def best_fit(n):
     binfo = []
     for msk in blk_masks:
         g = geoms[msk]
-        cands = block_candidates(g, starts, r['pts'], rejected)
+        cands = block_candidates(g, starts, r['pts'], rejected, np.inf if kept else FAR)
         if not any(x['allowed'] for x in cands):
             continue
         hull = hull_of(msk)
