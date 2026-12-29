@@ -128,7 +128,8 @@ columns:
   description:
     ja: 建物が 1 つの筆に収まる割合と位置参照情報の点とのずれから決めた点数の、いちばん良い置き方と 5m より離れた次点の置き方の差。sheet は 0.1
       以上、block は 0.15 以上（点が 3 つ未満の図郭は、どちらも 0.2 以上）、estimate は 0.1 以上。adjacent は、その図郭を単独で合わせたときの値で、下限は無い。方法のバージョン
-      11 からの見直しで加えた図郭と外した図郭は、道路と隣の筆も入れた点数の差で、見直しで加えた図郭（sheet）は 0.12 以上
+      11 からの見直しで加えた図郭と外した図郭は、道路と隣の筆も入れた点数の差で、見直しで加えた図郭（sheet）は 0.12 以上。バージョン
+      13 から街区どうしの相対位置で加えた街区（block）は、下限が無く、負の値もある
     en: Difference between the best placement and the runner-up more than 5m away,
       in the score based on the share of buildings that fit within a single parcel
       and the offset from the location reference points. At least 0.1 for sheet and
@@ -137,7 +138,8 @@ columns:
       the map sheet is aligned on its own, with no lower limit. For sheets added or
       removed by the recheck introduced in method version 11, the difference in the
       score that also uses roads and neighboring parcels (at least 0.12 for sheets
-      added by the recheck)
+      added by the recheck). For blocks added by their relative positions since
+      method version 13, there is no lower limit and the value can be negative
 - name: crosses_building
   title:
     ja: 境が建物を切る

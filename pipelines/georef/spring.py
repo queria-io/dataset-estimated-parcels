@@ -2,9 +2,11 @@
 
 図郭全体では歪みや街区間のずれで決まらない図郭に対し、次の順で処理する。
   1. 未解決の街区（8 筆以上）ごとに、図郭の初めの置き方（p0）と上位候補から独立に相似変換の候補を探す
-  2. 2 街区以上で、相対位置のずれ 15m 以内・回転差 6 度以内・縮尺比 6% 以内かつ重ならない組み合わせを選ぶ
+  2. 2 街区以上で、どの 2 つの街区も、相対位置のずれ 15m 以内・回転差 6 度以内・縮尺比 6% 以内で、重ならない組み合わせを選ぶ。
+     同じ図郭にすでに確信ありの街区があれば、その街区とも同じ条件で比べる。
+     見直しで外した置き方と、位置参照情報の点から FAR m 以上離れた置き方は選ばない（次点との差には数える）
   3. 選んだ街区に仮のアフィン仕上げ（adjust.solve）を当て、建物の面積収まり・バネずれ・既存筆との重なり等から
-     spring_model.json（DEV 14 市で学習した線形モデル）で正しい確率を出す
+     spring_model.json（experiments/spring で学習した線形モデル）で正しい確率を出す
   4. 確率が閾値以上で既存筆と重ならない図郭の街区だけを、確信あり（sure=True, spring=True）として足す
 
 使い方: python spring.py <city_code> <4 周目の筆の結果 .parquet> <見直し結果 .pkl> <出力 .pkl>
@@ -26,6 +28,9 @@ SCALE = (0.97, 1.06)
 D_MAX = 15.0        # 街区ペアの対称相対位置ずれの上限（m）
 DTH_MAX = 6.0       # 街区ペアの回転角差の上限（度）
 DS_MAX = 0.06       # 街区ペアの縮尺比（log）の上限
+HULL_OVER = 0.15    # 街区ペアの外形が重なってよい割合（小さいほうの面積に対して）
+FAR = 40.0          # 位置参照情報の点とのずれの平均（m）の上限。recheck.py の FAR と同じ
+APART = 5.0         # 置き方がこれ（m）以下しか離れていなければ、同じ置き方とみなす
 LAM = 0.008         # 相対位置ずれ 1m あたりの減点
 MIN_BLOCK_N = 8     # 対象にする街区の最小筆数
 MIN_TOT_BUILD = 25  # 整合した街区群の最小建物数
@@ -92,7 +97,12 @@ def dedup_ps(ps):
     return out_p
 
 
-def block_candidates(g, p0s, pts, maxt=50, top_k=15):
+def same_place(p, o, uv):
+    return np.median(np.linalg.norm(apply(p, uv) - apply(o, uv), axis=1)) <= APART
+
+
+def block_candidates(g, p0s, pts, rejected, maxt=50, top_k=15):
+    """街区 1 つの置き方の候補。rejected は見直しで外した置き方。同じ所と、点から遠い所の候補には allowed=False を付ける"""
     dom = shapely.convex_hull(shapely.union_all(list(g))).buffer(5)
     F = SheetField(g, dom, pad=maxt + 20)
     uv = np.array([[x.centroid.x, x.centroid.y] for x in g])
@@ -116,7 +126,8 @@ def block_candidates(g, p0s, pts, maxt=50, top_k=15):
             continue
         pos = apply(p, uv)
         if all(np.median(np.linalg.norm(pos - apply(o['p'], uv), axis=1)) > 3.0 for o in out_c):
-            out_c.append(dict(score=float(sc), spr=v, p=p, nbuild=nbuild(p, g)))
+            allowed = align4.isj_gap(p, pts) < FAR and not any(same_place(p, o, uv) for o in rejected)
+            out_c.append(dict(score=float(sc), spr=v, p=p, nbuild=nbuild(p, g), allowed=allowed))
             if len(out_c) >= top_k:
                 break
     return out_c
@@ -129,6 +140,25 @@ def rel_err(pa, ca, pb, cb):
     dth = min(dth, 360.0 - dth)
     ds = abs(math.log(max(pa[0], 1e-6) / max(pb[0], 1e-6)))
     return float(d), float(dth), float(ds)
+
+
+def place(p, hull, cen):
+    """置いた街区。ほかの街区と比べるための、変換・図面の上の重心・置いた外形"""
+    return p, cen, shapely.transform(hull, lambda a: apply(p, a))
+
+
+def agree(a, b):
+    """置いた街区 a・b の相対位置が図面と合い、重ならないか"""
+    d, dth, ds = rel_err(*a[:2], *b[:2])
+    return (d <= D_MAX and dth <= DTH_MAX and ds <= DS_MAX
+            and a[2].intersection(b[2]).area <= HULL_OVER * min(a[2].area, b[2].area))
+
+
+def next_gap(c, cands, cen):
+    """候補 c の点数から、APART m より離れた候補の最高点を引いた差"""
+    at = lambda x: apply(x['p'], cen[None])[0]
+    others = [x['score'] for x in cands if np.linalg.norm(at(x) - at(c)) > APART]
+    return c['score'] - max(others) if others else 1.0
 
 
 def extra_features(sh, placed_polys):
@@ -207,13 +237,17 @@ def predict_prob(feat_dict):
     return float(1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, logit)))))
 
 
-def solve_one(n):
+def best_fit(n):
+    """図郭 1 枚の、いちばん良い街区の組み合わせ。特徴量（feats）、足す街区（blocks）、仮のアフィン仕上げのあとの筆（parcels）を返す。
+    組み合わせが無ければ None"""
     r = res[n]
     geoms = np.array([geo[(r['file'], i)] for i in r['ids']], dtype=object)
-    already = np.zeros(len(r['ids']), dtype=bool)
-    for b in r.get('blocks', []):
-        if b.get('conf') and b.get('sure') is not False:
-            already |= b['mask']
+    kept = [b for b in r.get('blocks', []) if b.get('conf') and b.get('sure') is not False]
+    already = np.any([b['mask'] for b in kept], axis=0) if kept else np.zeros(len(r['ids']), dtype=bool)
+    rejected = [u['p'] for u in [r, *r.get('blocks', [])] if u.get('sure') is False]
+    center = lambda hull: np.array(hull.centroid.coords[0])
+    hull_of = lambda msk: shapely.convex_hull(shapely.union_all(list(geoms[msk])))
+    fixed = [place(b['p'], h, center(h)) for b in kept for h in [hull_of(b['mask'])]]
 
     lab, keep = blocks.split_blocks(geoms, min_n=MIN_BLOCK_N)
     blk_masks = [lab == k for k in keep if not ((lab == k) & already).any()]
@@ -226,37 +260,35 @@ def solve_one(n):
     binfo = []
     for msk in blk_masks:
         g = geoms[msk]
-        cands = block_candidates(g, starts, r['pts'])
-        if not cands:
+        cands = block_candidates(g, starts, r['pts'], rejected)
+        if not any(x['allowed'] for x in cands):
             continue
-        hull = shapely.convex_hull(shapely.union_all(list(g)))
-        binfo.append(dict(msk=msk, n=int(msk.sum()), cen=np.array(hull.centroid.coords[0]), hull=hull, cands=cands))
+        hull = hull_of(msk)
+        cen = center(hull)
+        for x in cands:
+            x['at'] = place(x['p'], hull, cen)
+            x['allowed'] = x['allowed'] and all(agree(x['at'], o) for o in fixed)
+        binfo.append(dict(msk=msk, n=int(msk.sum()), cen=cen, cands=cands))
     if len(binfo) < 2:
         return None
 
     hyps = []
     for k, bk in enumerate(binfo):
         for ci, ck in enumerate(bk['cands']):
-            chosen, spring_errs = {k: ci}, []
-            world_hulls = [shapely.transform(bk['hull'], lambda a, p=ck['p']: apply(p, a))]
+            if not ck['allowed']:
+                continue
+            chosen, spring_errs, set_blocks = {k: ci}, [], [ck['at']]
             for l, bl in enumerate(binfo):
                 if l == k:
                     continue
-                best_j, best_val, best_d, best_h = None, -1e9, 999.0, None
-                for cj, cl in enumerate(bl['cands']):
-                    d, dth, ds = rel_err(ck['p'], bk['cen'], cl['p'], bl['cen'])
-                    if d > D_MAX or dth > DTH_MAX or ds > DS_MAX:
-                        continue
-                    hl_world = shapely.transform(bl['hull'], lambda a, p=cl['p']: apply(p, a))
-                    if any(hl_world.intersection(hw).area > 0.15 * min(hl_world.area, hw.area) for hw in world_hulls):
-                        continue
-                    val = cl['score'] - LAM * d
-                    if val > best_val:
-                        best_j, best_val, best_d, best_h = cj, val, d, hl_world
-                if best_j is not None:
-                    chosen[l] = best_j
-                    spring_errs.append(best_d)
-                    world_hulls.append(best_h)
+                fits = [(cl['score'] - LAM * d, -cj, d) for cj, cl in enumerate(bl['cands'])
+                        if cl['allowed'] and all(agree(o, cl['at']) for o in set_blocks)
+                        for d in [rel_err(ck['p'], bk['cen'], cl['p'], bl['cen'])[0]]]
+                if fits:
+                    _, j, d = max(fits)
+                    chosen[l] = -j
+                    spring_errs.append(d)
+                    set_blocks.append(bl['cands'][-j]['at'])
             if len(chosen) < 2:
                 continue
             tot_nb = sum(binfo[idx]['cands'][j]['nbuild'] for idx, j in chosen.items())
@@ -291,7 +323,7 @@ def solve_one(n):
     margin_hyp = float(best['obj'] - max(best_other_obj, alt_w_sc - LAM * 10.0))
 
     # 仮アフィン仕上げ後の特徴量を計算
-    all_aff_polys = []
+    parcels = {}
     chosen_blocks = []
     for idx, j in best['chosen'].items():
         p = binfo[idx]['cands'][j]['p']
@@ -300,22 +332,35 @@ def solve_one(n):
         valid_p = area_only(placed)
         non_empty = ~shapely.is_empty(valid_p)
         near_b = B[np.unique(BTREE.query(valid_p[non_empty], predicate='intersects')[1])] if (BTREE is not None and non_empty.any()) else np.array([], dtype=object)
-        try:
-            shift = adjust.solve(valid_p[non_empty], near_b) if len(near_b) >= adjust.MIN_BUILDINGS else None
-        except Exception:
-            shift = None
-        all_aff_polys.extend(shapely.transform(placed, shift) if shift is not None else placed)
-        chosen_blocks.append((binfo[idx]['msk'], p, binfo[idx]['cands'][j]['spr']))
+        shift = adjust.solve(valid_p[non_empty], near_b) if len(near_b) >= adjust.MIN_BUILDINGS else None
+        parcels.update(zip((r['ids'][pi] for pi in idxs), shapely.transform(placed, shift) if shift is not None else placed))
+        cand = binfo[idx]['cands'][j]
+        chosen_blocks.append((binfo[idx]['msk'], p, cand['spr'], next_gap(cand, binfo[idx]['cands'], binfo[idx]['cen'])))
 
-    ef = extra_features(r['sheet'], np.array(all_aff_polys, dtype=object))
+    ef = extra_features(r['sheet'], np.array(list(parcels.values()), dtype=object))
     if ef is None:
         return None
     feats = dict(w_sc=best['w_sc'], mean_d=best['mean_d'], margin_hyp=margin_hyp,
                  margin_indep=float(best['w_sc'] - alt_w_sc), n_blocks=best['n_blocks'], **ef)
-    prob = predict_prob(feats)
-    if prob < MODEL['threshold'] or ef['over'] > MODEL['max_over']:
+    return dict(idx=n, feats=feats, blocks=chosen_blocks, parcels=parcels)
+
+
+def solve_one(n):
+    """正しい確率が下限以上なら、足す街区を返す"""
+    x = best_fit(n)
+    if x is None:
         return None
-    return dict(idx=n, prob=prob, blocks=chosen_blocks)
+    prob = predict_prob(x['feats'])
+    if prob < MODEL['threshold'] or x['feats']['over'] > MODEL['max_over']:
+        return None
+    return dict(idx=n, prob=prob, blocks=x['blocks'])
+
+
+def targets():
+    """見直しのあとも決められない図郭"""
+    return [n for n, r in enumerate(res)
+            if r.get('ok') and r.get('reason') in ('low_margin', 'scale')
+            and 'join' not in r and r.get('sure') is not True]
 
 
 def add_results(found):
@@ -325,7 +370,7 @@ def add_results(found):
     for item in sorted(found, key=lambda x: -x['prob']):
         r = res[item['idx']]
         geoms = np.array([geo[(r['file'], i)] for i in r['ids']], dtype=object)
-        blk_gs = [shapely.make_valid(shapely.transform(geoms[msk], lambda a, p=p: apply(p, a))) for msk, p, _ in item['blocks']]
+        blk_gs = [shapely.make_valid(shapely.transform(geoms[msk], lambda a, p=p: apply(p, a))) for msk, p, *_ in item['blocks']]
         gs_arr = np.array([g for gs in blk_gs for g in gs], dtype=object)
         near = []
         if DONE_TREE is not None:
@@ -346,8 +391,8 @@ def add_results(found):
                 self_over += int((np.bincount(a, f, len(gs)) > 0.2).sum())
         if self_over > SHEET_OVER * max(len(gs_arr), 1):
             continue
-        for msk, p, spr in item['blocks']:
-            r['blocks'].append(dict(mask=msk, p=p, spr=spr, margin=item['prob'], n=int(msk.sum()), n_isj=0, sure=True, spring=True))
+        for msk, p, spr, margin in item['blocks']:
+            r['blocks'].append(dict(mask=msk, p=p, spr=spr, margin=margin, prob=item['prob'], n=int(msk.sum()), n_isj=0, sure=True, spring=True))
             added_blocks += 1
         placed += list(gs_arr)
         added_sheets += 1
@@ -355,13 +400,11 @@ def add_results(found):
 
 
 if __name__ == '__main__':
-    targets = [n for n, r in enumerate(res)
-               if r.get('ok') and r.get('reason') in ('low_margin', 'scale')
-               and 'join' not in r and r.get('sure') is not True]
+    todo = targets()
     found = []
-    if targets:
+    if todo:
         with get_context('fork').Pool(int(os.environ.get('PROCS', 4))) as pool:
-            found = [x for x in pool.map(solve_one, targets, chunksize=1) if x is not None]
+            found = [x for x in pool.map(solve_one, todo, chunksize=1) if x is not None]
     added_sheets, added_blocks = add_results(found)
-    print(len(targets), 'unsure sheets checked by spring;', added_sheets, 'sheets', added_blocks, 'blocks added')
+    print(len(todo), 'unsure sheets checked by spring;', added_sheets, 'sheets', added_blocks, 'blocks added')
     pickle.dump(res, open(out, 'wb'))
