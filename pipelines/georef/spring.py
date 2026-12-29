@@ -87,14 +87,26 @@ def nbuild(p, gs):
     if not len(BC):
         return 0
     hull = shapely.transform(shapely.convex_hull(shapely.union_all(list(gs))), lambda a: apply(p, a))
-    return int(shapely.contains_xy(hull, BC[:, 0], BC[:, 1]).sum())
+    x0, y0, x1, y1 = hull.bounds
+    m = (BC[:, 0] >= x0) & (BC[:, 0] <= x1) & (BC[:, 1] >= y0) & (BC[:, 1] <= y1)
+    if not m.any():
+        return 0
+    return int(shapely.contains_xy(hull, BC[m, 0], BC[m, 1]).sum())
 
 
-def dedup_ps(ps):
-    out_p = []
+def dedup_ps(ps, uv=None, min_dist=25.0):
+    """近すぎる起点を間引く。uv を渡したときは、位置の差が min_dist m 以内かつ回転差 3 度以内の起点をまとめる"""
+    out_p, out_pos = [], []
     for p in ps:
-        if all(np.max(np.abs(p - q)) > 1e-3 for q in out_p):
-            out_p.append(p)
+        if uv is None:
+            if all(np.max(np.abs(p - q)) > 1e-3 for q in out_p):
+                out_p.append(p)
+        else:
+            pos = apply(p, uv)
+            if all(np.median(np.linalg.norm(pos - o, axis=1)) > min_dist or abs(math.degrees(p[1] - q[1])) > 3.0
+                   for q, o in zip(out_p, out_pos)):
+                out_p.append(p)
+                out_pos.append(pos)
     return out_p
 
 
@@ -108,16 +120,24 @@ def block_candidates(g, p0s, pts, rejected, far, maxt=50, top_k=15):
     F = SheetField(g, dom, pad=maxt + 20)
     uv = np.array([[x.centroid.x, x.centroid.y] for x in g])
     raw = []
-    for p in p0s:
+    scales = np.array([0.97, 1.00, 1.03, 1.06])
+    thetas = np.deg2rad(np.arange(-8, 8.1, 2))
+    for p in dedup_ps(p0s, uv=uv):
         reg = shapely.Polygon(apply(p, np.asarray(dom.exterior.coords))).buffer(maxt + 60)
-        rs = shapely.contains_xy(reg, RXY[:, 0], RXY[:, 1]) if len(RXY) else np.zeros(0, bool)
-        bs = shapely.contains_xy(reg, BXY[:, 0], BXY[:, 1]) if len(BXY) else np.zeros(0, bool)
-        if bs.sum() < 20 or rs.sum() < 8:
+        x0, y0, x1, y1 = reg.bounds
+        rm = (RXY[:, 0] >= x0) & (RXY[:, 0] <= x1) & (RXY[:, 1] >= y0) & (RXY[:, 1] <= y1) if len(RXY) else np.zeros(0, bool)
+        bm0 = (BXY[:, 0] >= x0) & (BXY[:, 0] <= x1) & (BXY[:, 1] >= y0) & (BXY[:, 1] <= y1) if len(BXY) else np.zeros(0, bool)
+        if bm0.sum() < 20 or rm.sum() < 8:
+            continue
+        r_idx = np.flatnonzero(rm)
+        b_idx = np.flatnonzero(bm0)
+        rs = r_idx[shapely.contains_xy(reg, RXY[r_idx, 0], RXY[r_idx, 1])]
+        bs = b_idx[shapely.contains_xy(reg, BXY[b_idx, 0], BXY[b_idx, 1])]
+        if len(bs) < 20 or len(rs) < 8:
             continue
         bm = np.isin(BOWN, np.unique(BOWN[bs]))
         _, own = np.unique(BOWN[bm], return_inverse=True)
-        raw += align4.align_sheet(F, dom, RXY[rs], BXY[bm], own, p, uv,
-                                  thetas=np.deg2rad(np.arange(-8, 8.1, 1)), maxt=maxt)
+        raw += align4.align_sheet(F, dom, RXY[rs], BXY[bm], own, p, uv, scales=scales, thetas=thetas, maxt=maxt)
     if not raw:
         return []
     scored = sorted(((v - align4.W_ISJ * align4.isj_gap(p, pts), float(v), p) for v, p, _ in raw), key=lambda x: -x[0])
@@ -195,8 +215,10 @@ def extra_features(sh, placed_polys):
 
     road_rate = 0.0
     if RTREE is not None:
-        in_hull = shapely.contains_xy(hull, RXY[:, 0], RXY[:, 1])
-        r_sub = RXY[in_hull]
+        x0, y0, x1, y1 = hull.bounds
+        rm = (RXY[:, 0] >= x0) & (RXY[:, 0] <= x1) & (RXY[:, 1] >= y0) & (RXY[:, 1] <= y1)
+        r_idx = np.flatnonzero(rm)
+        r_sub = RXY[r_idx[shapely.contains_xy(hull, RXY[r_idx, 0], RXY[r_idx, 1])]] if len(r_idx) else np.zeros((0, 2))
         if len(r_sub) >= 10:
             ptree = shapely.STRtree(valid_p)
             in_p = np.unique(ptree.query(shapely.points(r_sub), predicate='intersects')[0])
