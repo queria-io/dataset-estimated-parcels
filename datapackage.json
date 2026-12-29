@@ -1,0 +1,74 @@
+{
+  "name": "estimated_parcels",
+  "title": {
+    "ja": "登記所備付地図の筆の推定位置",
+    "en": "Estimated positions of parcels in cadastral maps"
+  },
+  "description": {
+    "ja": "法務省の登記所備付地図のうち、任意座標系の図面（主に公図）の筆を、建物の外形と道路に合わせて経緯度に置いたデータセットです。合わせた結果が確かな筆だけを収録します。位置は推定で、登記の境界を示すものではありません。\n\n出典：\n- 法務省「登記所備付地図データ」（https://www.moj.go.jp/MINJI/minji05_00494.html）を加工して作成\n- 国土地理院「国土地理院最適化ベクトルタイル」の建物・道路を位置合わせに使用\n- 国土交通省「位置参照情報」の地番の点を位置合わせに使用\n- 政府統計の総合窓口（e-Stat）の小地域の境界を位置合わせに使用\n- 国土交通省 不動産情報ライブラリの地価公示・地価調査を位置合わせと評価に使用",
+    "en": "Among the cadastral maps kept at registry offices by the Ministry of Justice, parcels in drawings with an arbitrary coordinate system (mainly public maps, or kozu) are placed in latitude and longitude by fitting them to building outlines and roads. The dataset contains only parcels whose fit is reliable. The positions are estimates and do not show registered boundaries.\n\nSource:\n- Compiled from \"Registry Office Map Data\" (Ministry of Justice) (https://www.moj.go.jp/MINJI/minji05_00494.html)\n- Buildings and roads from \"GSI Optimal Vector Tiles\" (Geospatial Information Authority of Japan) are used for alignment\n- Lot number points from \"Location Reference Information\" (Ministry of Land, Infrastructure, Transport and Tourism) are used for alignment\n- Small area boundaries from the Portal Site of Official Statistics of Japan (e-Stat) are used for alignment\n- Land price data (Land Price Publication and Prefectural Land Price Survey) from the Real Estate Information Library of the Ministry of Land, Infrastructure, Transport and Tourism are used for alignment and evaluation"
+  },
+  "topics": {
+    "ja": [
+      "公図",
+      "地番",
+      "筆",
+      "登記所備付地図",
+      "土地"
+    ],
+    "en": [
+      "cadastral maps",
+      "lot numbers",
+      "land parcels",
+      "registry office maps",
+      "land"
+    ]
+  },
+  "language": "ja",
+  "licenses": [
+    "CC-BY-4.0"
+  ],
+  "sources": [
+    {
+      "id": "moj",
+      "title": "法務省 登記所備付地図データ",
+      "url": "https://www.moj.go.jp/MINJI/minji05_00494.html"
+    },
+    {
+      "id": "optimal_bvmap",
+      "title": "国土地理院最適化ベクトルタイル（建物・道路）",
+      "url": "https://github.com/gsi-cyberjapan/optimal_bvmap"
+    },
+    {
+      "id": "isj",
+      "title": "国土交通省 位置参照情報（地番の点）",
+      "url": "https://nlftp.mlit.go.jp/isj/"
+    },
+    {
+      "id": "estat",
+      "title": "政府統計の総合窓口（e-Stat）小地域の境界",
+      "url": "https://www.e-stat.go.jp/gis"
+    },
+    {
+      "id": "abr",
+      "title": "デジタル庁 アドレス・ベース・レジストリ（町字の名前）",
+      "url": "https://www.digital.go.jp/policies/base_registry_address"
+    },
+    {
+      "id": "reinfolib",
+      "title": "国土交通省 不動産情報ライブラリ（地価公示・地価調査）",
+      "url": "https://www.reinfolib.mlit.go.jp/"
+    }
+  ],
+  "spatial_coverage": [
+    "JP"
+  ],
+  "update_frequency": "irregular",
+  "$schema": "https://fdl.queria.io/schemas/dataset/v1.json",
+  "fdl:id": "01a2b4f5-bf9b-7945-afde-4e6852aad132",
+  "repository": "https://github.com/queria-io/dataset-estimated-parcels",
+  "fdl:dbt": {
+    "manifest": "target/manifest.json",
+    "sql": true
+  }
+}

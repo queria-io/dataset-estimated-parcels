@@ -2,17 +2,56 @@
 # version を書いた市区町村は、その方法のバージョンのリリース（georef-v<version>）の結果を使う。無ければ pipelines/georef/VERSION
 # 足すときは、手元か GitHub Actions の Georef で回し、評価の数字が基準（README の「公開の基準」）を満たすことを確かめてから足す
 cities:
+  - code: "02201"
+    name: 青森市
+    version: "12"
+  - code: "02202"
+    name: 弘前市
+    version: "12"
+  - code: "05201"
+    name: 秋田市
+    version: "12"
   - code: "09204"
     name: 佐野市
+    version: "12"
+  - code: "10204"
+    name: 伊勢崎市
+    version: "12"
+  - code: "11202"
+    name: 熊谷市
+    version: "12"
+  - code: "11203"
+    name: 川口市
+    version: "12"
+  - code: "11208"
+    name: 所沢市
+    version: "12"
+  - code: "11214"
+    name: 春日部市
+    version: "12"
+  - code: "11219"
+    name: 上尾市
     version: "12"
   - code: "11227"
     name: 朝霞市
     version: "12"
+  - code: "12206"
+    name: 木更津市
+    version: "12"
   - code: "12207"
     name: 松戸市
     version: "12"
+  - code: "12208"
+    name: 野田市
+    version: "12"
   - code: "12210"
     name: 茂原市
+    version: "12"
+  - code: "12217"
+    name: 柏市
+    version: "12"
+  - code: "12236"
+    name: 香取市
     version: "12"
   - code: "13208"
     name: 調布市
@@ -23,12 +62,87 @@ cities:
   - code: "14201"
     name: 横須賀市
     version: "12"
+  - code: "14205"
+    name: 藤沢市
+    version: "12"
   - code: "14206"
     name: 小田原市
     version: "12"
   - code: "14211"
     name: 秦野市
     version: "12"
+  - code: "15103"
+    name: 新潟市中央区
+    version: "12"
+  - code: "15216"
+    name: 糸魚川市
+    version: "12"
+  - code: "17203"
+    name: 小松市
+    version: "12"
+  - code: "21201"
+    name: 岐阜市
+    version: "12"
   - code: "21207"
     name: 美濃市
     version: "6"
+  - code: "22101"
+    name: 静岡市葵区
+    version: "12"
+  - code: "22102"
+    name: 静岡市駿河区
+    version: "12"
+  - code: "22138"
+    name: 浜松市中央区
+    version: "12"
+  - code: "22203"
+    name: 沼津市
+    version: "12"
+  - code: "22207"
+    name: 富士宮市
+    version: "12"
+  - code: "22210"
+    name: 富士市
+    version: "12"
+  - code: "22214"
+    name: 藤枝市
+    version: "12"
+  - code: "23201"
+    name: 豊橋市
+    version: "12"
+  - code: "23202"
+    name: 岡崎市
+    version: "12"
+  - code: "23203"
+    name: 一宮市
+    version: "12"
+  - code: "23206"
+    name: 春日井市
+    version: "12"
+  - code: "23207"
+    name: 豊川市
+    version: "12"
+  - code: "23213"
+    name: 西尾市
+    version: "12"
+  - code: "23214"
+    name: 蒲郡市
+    version: "12"
+  - code: "23231"
+    name: 田原市
+    version: "12"
+  - code: "24202"
+    name: 四日市市
+    version: "12"
+  - code: "24207"
+    name: 鈴鹿市
+    version: "12"
+  - code: "34105"
+    name: 広島市安佐南区
+    version: "12"
+  - code: "38201"
+    name: 松山市
+    version: "12"
+  - code: "40109"
+    name: 北九州市八幡西区
+    version: "12"

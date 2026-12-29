@@ -5,11 +5,10 @@
 isj.parquet（位置参照情報の地番の点）、sheet.parquet・sheet_fude.parquet（図郭と筆の対応）、
 anchors.json（地価公示の地番つきの地点）
 """
-import sys, os, io, json, zipfile, urllib.request, math
+import sys, os, json, math
 import duckdb
 from duckdb_extensions import import_extension
-from lxml import etree
-import pyarrow as pa, pyarrow.parquet as pq
+import sheets
 from core import norm_town
 
 city = sys.argv[1]
@@ -78,36 +77,9 @@ if joined:
     os.replace('p.joined.parquet', 'p.parquet')
 print('joined town names', len(joined))
 
-# 図郭: 元の XML の「図郭／筆参照」から取る（cadastral_maps.parcels には無い）
-NS = '{http://www.moj.go.jp/MINJI/tizuxml}'
-Z = '{http://www.moj.go.jp/MINJI/tizuzumen}'
-def sheets_from_xml(name, data, rows, sh):
-    r = etree.fromstring(data)
-    for i, z in enumerate(r.iterfind(f'{NS}図郭')):
-        corners = {k: (float(z.find(f'{NS}{k}/{Z}Y').text), float(z.find(f'{NS}{k}/{Z}X').text))
-                   for k in ['左下座標', '左上座標', '右下座標', '右上座標']} if z.find(f'{NS}左下座標') is not None else {}
-        sid = f"{name}#{z.findtext(f'{NS}地図番号')}#{i}"
-        sh.append(dict(file=name, sheet=sid, no=z.findtext(f'{NS}地図番号'), scale=z.findtext(f'{NS}縮尺分母'),
-                       kind=z.findtext(f'{NS}地図種類'), cls=z.findtext(f'{NS}地図分類'),
-                       orient_unknown=z.findtext(f'{NS}方位不明フラグ'), corners=str(corners)))
-        for ref in z.iterfind(f'{NS}筆参照'):
-            rows.append(dict(file=name, fude_id=ref.get('idref'), sheet=sid))
-if not done('sheet_fude.parquet'):
-    local = {f for (f,) in c.sql("select distinct file from 'p.parquet' where crs = '任意座標系'").fetchall()}
-    rows, sh = [], []
-    for (url,) in c.sql(f"select source_url from g.cadastral_maps.source_files where city_code = '{city}'").fetchall():
-        outer = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(url).read()))
-        for n in outer.namelist():
-            blobs = [(n, outer.read(n))]
-            if n.endswith('.zip'):
-                inner = zipfile.ZipFile(io.BytesIO(blobs[0][1]))
-                blobs = [(m, inner.read(m)) for m in inner.namelist() if m.endswith('.xml')]
-            for m, data in blobs:
-                name = os.path.basename(m)
-                if name.endswith('.xml') and name in local:
-                    sheets_from_xml(name, data, rows, sh)
-    pq.write_table(pa.Table.from_pylist(rows), 'sheet_fude.parquet')
-    pq.write_table(pa.Table.from_pylist(sh), 'sheet.parquet')
+# 図郭と筆の対応（cadastral_maps.parcels には無い）
+if not (done('sheet_fude.parquet') and done('sheet.parquet')):
+    sheets.ensure(c, city)
 
 # 地価公示・地価調査の標準地。所在は地番で書かれ、経緯度が公表されている。2002 年以前の座標はずれがあるので使わない
 if not done('anchors.json'):
