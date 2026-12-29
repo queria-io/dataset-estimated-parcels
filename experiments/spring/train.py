@@ -11,7 +11,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'pipelines', 'georef', 'spring_model.json')
-FEATURES = ['w_sc', 'mean_d', 'margin_hyp', 'margin_indep', 'over', 'touch', 'road', 'fill', 'fill_iqr', 'used', 'v_area', 'n_blocks']
+FEATURES = ['w_sc', 'mean_d', 'margin_hyp', 'margin_indep', 'over', 'touch', 'road', 'fill', 'fill_iqr', 'used', 'v_area', 'n_blocks', 'isj_gap', 'has_isj']
 L2, MAX_OVER, MIN_CHECKED = 2.0, 0.1, 5
 CUTS = [round(0.5 + 0.05 * k, 2) for k in range(7)]
 
