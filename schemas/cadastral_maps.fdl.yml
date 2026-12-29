@@ -1,0 +1,5 @@
+$schema: https://fdl.queria.io/schemas/schema/v1.json
+schema: cadastral_maps
+title:
+  ja: 登記所備付地図の筆の推定位置
+  en: Estimated positions of parcels on registry office maps
