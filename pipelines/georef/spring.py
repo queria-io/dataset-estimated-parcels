@@ -92,19 +92,11 @@ def nbuild(p, gs):
     return int(shapely.contains_xy(hull, BC[m, 0], BC[m, 1]).sum())
 
 
-def dedup_ps(ps, uv=None, min_dist=25.0):
-    """近すぎる起点を間引く。uv を渡したときは、位置の差が min_dist m 以内かつ回転差 3 度以内の起点をまとめる"""
-    out_p, out_pos = [], []
+def dedup_ps(ps):
+    out_p = []
     for p in ps:
-        if uv is None:
-            if all(np.max(np.abs(p - q)) > 1e-3 for q in out_p):
-                out_p.append(p)
-        else:
-            pos = apply(p, uv)
-            if all(np.median(np.linalg.norm(pos - o, axis=1)) > min_dist or abs(math.degrees(p[1] - q[1])) > 3.0
-                   for q, o in zip(out_p, out_pos)):
-                out_p.append(p)
-                out_pos.append(pos)
+        if all(np.max(np.abs(p - q)) > 1e-3 for q in out_p):
+            out_p.append(p)
     return out_p
 
 
@@ -118,9 +110,8 @@ def block_candidates(g, p0s, pts, rejected, maxt=50, top_k=15):
     F = SheetField(g, dom, pad=maxt + 20)
     uv = np.array([[x.centroid.x, x.centroid.y] for x in g])
     raw = []
-    scales = np.array([0.97, 1.00, 1.03, 1.06])
-    thetas = np.deg2rad(np.arange(-8, 8.1, 2))
-    for p in dedup_ps(p0s, uv=uv):
+    thetas = np.deg2rad(np.arange(-8, 8.1, 1))
+    for p in p0s:
         reg = shapely.Polygon(apply(p, np.asarray(dom.exterior.coords))).buffer(maxt + 60)
         x0, y0, x1, y1 = reg.bounds
         rm = (RXY[:, 0] >= x0) & (RXY[:, 0] <= x1) & (RXY[:, 1] >= y0) & (RXY[:, 1] <= y1) if len(RXY) else np.zeros(0, bool)
@@ -135,7 +126,7 @@ def block_candidates(g, p0s, pts, rejected, maxt=50, top_k=15):
             continue
         bm = np.isin(BOWN, np.unique(BOWN[bs]))
         _, own = np.unique(BOWN[bm], return_inverse=True)
-        raw += align4.align_sheet(F, dom, RXY[rs], BXY[bm], own, p, uv, scales=scales, thetas=thetas, maxt=maxt)
+        raw += align4.align_sheet(F, dom, RXY[rs], BXY[bm], own, p, uv, thetas=thetas, maxt=maxt)
     if not raw:
         return []
     scored = sorted(((v - align4.W_ISJ * align4.isj_gap(p, pts), float(v), p) for v, p, _ in raw), key=lambda x: -x[0])
