@@ -150,7 +150,7 @@ $G compare /tmp/before /tmp/after
 | `check.json` | `check` の結果。`per_sheet` に図郭ごとの行 |
 | `files` | 標本に選んだ図面（標本のときだけ） |
 | `p1.pkl`〜`p4.pkl`、`*.pkl.d/` | 周ごとの図郭の置き方。`*.pkl.d/` は図郭 1 枚ごとの途中結果 |
-| `before.parquet`・`recheck.pkl` | 見直す前の筆の結果と、見直したあとの図郭の置き方 |
+| `before.parquet`・`recheck.pkl`・`spring.pkl` | 見直す前の筆の結果、見直したあとの図郭の置き方、街区どうしの相対位置整合で加えたあとの置き方 |
 | `p1.parquet`〜`p4.parquet` | 周ごとの筆の結果（`level`・`margin`・代表点・形）。`p4.parquet` は見直したあとの結果で、確信ありの筆は、アフィン変換で直したあとの位置 |
 | `*.log` | 各段の出力。失敗したときは JSON の `tail` に末尾が出る |
 | `metrics.jsonl`・`report.json`・`sheets.csv` | 評価の数字、`report` の結果、図郭ごとの表 |
@@ -184,6 +184,7 @@ $G compare /tmp/before /tmp/after
 | `sheets.py` | 図郭の一覧と、図郭と筆の対応を用意する |
 | `pass1.py`〜`pass4.py`・`coarse2_run.py` | 1〜4 周目の計算 |
 | `recheck.py` | 4 周目のあとに、確信ありの図郭・街区と、次点と差がつかなかった図郭を、道路と隣の筆も使って見直す |
+| `spring.py`・`spring_model.json` | 見直しのあとも決められない図郭を、街区ごとの候補と街区どうしの相対位置の整合（バネ整合）で合わせ直し、線形モデルで確かな街区だけを加える |
 | `analyze.py`・`evaluate.py` | 周ごとに筆の結果と評価の数字を作る |
 | `fit.py` | 建物と、座標の付いた筆に合わない筆に、公開しない印を付ける |
 | `town.py` | 見直しのあとの `analyze.py` で、図面に書かれた町丁目から遠く離れた図郭・街区の筆に、公開しない印を付ける |

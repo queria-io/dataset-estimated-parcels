@@ -175,7 +175,8 @@ def stages(city, procs):
             ("p4.pkl", ["pass4.py", city, "p3.parquet.chk.pkl", "p4.pkl", "coarse2.pkl"], {"MAXT": "100"}),
             ("before.parquet", ["analyze.py", "p4.pkl", city, "before.parquet", "adjust"], {}),
             ("recheck.pkl", ["recheck.py", city, "before.parquet", "recheck.pkl"], {}),
-            ("p4.parquet", ["analyze.py", "recheck.pkl", city, "p4.parquet", "town", "adjust", "part"], {})]
+            ("spring.pkl", ["spring.py", city, "before.parquet", "recheck.pkl", "spring.pkl"], {}),
+            ("p4.parquet", ["analyze.py", "spring.pkl", city, "p4.parquet", "town", "adjust", "part"], {})]
 
 
 def advance(a, w, last="p4.parquet"):

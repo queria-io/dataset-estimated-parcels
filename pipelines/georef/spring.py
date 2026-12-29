@@ -1,0 +1,367 @@
+"""見直し（recheck.py）のあとも決められない図郭を、街区ごとの候補と街区どうしの相対位置の整合で合わせ直す。
+
+図郭全体では歪みや街区間のずれで決まらない図郭に対し、次の順で処理する。
+  1. 未解決の街区（8 筆以上）ごとに、図郭の初めの置き方（p0）と上位候補から独立に相似変換の候補を探す
+  2. 2 街区以上で、相対位置のずれ 15m 以内・回転差 6 度以内・縮尺比 6% 以内かつ重ならない組み合わせを選ぶ
+  3. 選んだ街区に仮のアフィン仕上げ（adjust.solve）を当て、建物の面積収まり・バネずれ・既存筆との重なり等から
+     spring_model.json（DEV 14 市で学習した線形モデル）で正しい確率を出す
+  4. 確率が閾値以上で既存筆と重ならない図郭の街区だけを、確信あり（sure=True, spring=True）として足す
+
+使い方: python spring.py <city_code> <4 周目の筆の結果 .parquet> <見直し結果 .pkl> <出力 .pkl>
+"""
+import json, math, os, pickle, sys
+from multiprocessing import get_context
+import duckdb
+import numpy as np
+import shapely
+from scipy.spatial import cKDTree
+from shapely import wkb
+from core import apply, building_samples, proj
+from align2 import SheetField, road_points
+import adjust, align4, blocks, fit
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODEL = json.load(open(os.path.join(HERE, 'spring_model.json')))
+SCALE = (0.97, 1.06)
+D_MAX = 15.0        # 街区ペアの対称相対位置ずれの上限（m）
+DTH_MAX = 6.0       # 街区ペアの回転角差の上限（度）
+DS_MAX = 0.06       # 街区ペアの縮尺比（log）の上限
+LAM = 0.008         # 相対位置ずれ 1m あたりの減点
+MIN_BLOCK_N = 8     # 対象にする街区の最小筆数
+MIN_TOT_BUILD = 25  # 整合した街区群の最小建物数
+SHEET_OVER = 0.02   # 置き終わった筆と 20% 超重なる筆の割合の上限
+
+city, before, inp, out = sys.argv[1:5]
+c = duckdb.connect()
+q = lambda sql: c.sql(sql).fetchall()
+shape = lambda g: wkb.loads(bytes(g))
+
+B_ALL = np.array([proj(shape(g)) for (g,) in q("select g from 'b.parquet'")], dtype=object)
+RXY = road_points([proj(shape(g)) for (g,) in q("select g from 'r.parquet'")])
+BXY, BOWN = building_samples(B_ALL)
+BC = shapely.get_coordinates(shapely.centroid(B_ALL)) if len(B_ALL) else np.zeros((0, 2))
+B = shapely.make_valid(B_ALL[shapely.area(B_ALL) >= adjust.MIN_AREA]) if len(B_ALL) else np.array([], dtype=object)
+BTREE = shapely.STRtree(B) if len(B) else None
+BAREA = shapely.area(B) if len(B) else np.zeros(0)
+RTREE = cKDTree(RXY) if len(RXY) else None
+
+res = pickle.load(open(inp, 'rb'))
+geo = {(f, i): shape(g) for f, i, g in q(f"select file, fude_id, lg from 'p.parquet' where city_code='{city}' and lg is not null")}
+
+# すでに置けている筆（before.parquet の確信あり、recheck で足された図郭、公共座標の筆）
+SURE = "level in ('sheet', 'block', 'adjacent') and not hold"
+dropped = {(r['sheet'], k) for r in res for k, u in [(-1, r), *enumerate(r.get('blocks', []))] if u.get('sure') is False}
+done = [(s, proj(shape(g))) for s, b, g in q(f"select sheet, block, geometry from '{before}' where {SURE} and geometry is not null")
+        if (s, b % 1000 - 1) not in dropped]
+for r in res:
+    if r.get('sure') is True and r.get('ok'):
+        for i in r['ids']:
+            g = geo.get((r['file'], i))
+            if g is not None:
+                done.append((r['sheet'], shapely.make_valid(shapely.transform(g, lambda a, p=r['p']: apply(p, a)))))
+done += [('', proj(shape(g))) for (g,) in q("select g from 'p.parquet' where g is not null and not regexp_matches(coalesce(chiban, ''), '^(地区外|別図)')")]
+DONE_SHEET = np.array([s for s, _ in done])
+DONE = np.array([g for _, g in done], dtype=object)
+DONE_TREE = shapely.STRtree(DONE) if len(DONE) else None
+
+
+def area_only(gs):
+    out_g = []
+    for g in gs:
+        if g.geom_type in ('Polygon', 'MultiPolygon'):
+            out_g.append(g)
+        elif g.geom_type == 'GeometryCollection':
+            out_g.append(shapely.union_all([x for x in g.geoms if x.geom_type in ('Polygon', 'MultiPolygon')]))
+        else:
+            out_g.append(shapely.Polygon())
+    return np.array(out_g, dtype=object)
+
+
+def nbuild(p, gs):
+    if not len(BC):
+        return 0
+    hull = shapely.transform(shapely.convex_hull(shapely.union_all(list(gs))), lambda a: apply(p, a))
+    return int(shapely.contains_xy(hull, BC[:, 0], BC[:, 1]).sum())
+
+
+def dedup_ps(ps):
+    out_p = []
+    for p in ps:
+        if all(np.max(np.abs(p - q)) > 1e-3 for q in out_p):
+            out_p.append(p)
+    return out_p
+
+
+def block_candidates(g, p0s, pts, maxt=50, top_k=15):
+    dom = shapely.convex_hull(shapely.union_all(list(g))).buffer(5)
+    F = SheetField(g, dom, pad=maxt + 20)
+    uv = np.array([[x.centroid.x, x.centroid.y] for x in g])
+    raw = []
+    for p in p0s:
+        reg = shapely.Polygon(apply(p, np.asarray(dom.exterior.coords))).buffer(maxt + 60)
+        rs = shapely.contains_xy(reg, RXY[:, 0], RXY[:, 1]) if len(RXY) else np.zeros(0, bool)
+        bs = shapely.contains_xy(reg, BXY[:, 0], BXY[:, 1]) if len(BXY) else np.zeros(0, bool)
+        if bs.sum() < 20 or rs.sum() < 8:
+            continue
+        bm = np.isin(BOWN, np.unique(BOWN[bs]))
+        _, own = np.unique(BOWN[bm], return_inverse=True)
+        raw += align4.align_sheet(F, dom, RXY[rs], BXY[bm], own, p, uv,
+                                  thetas=np.deg2rad(np.arange(-8, 8.1, 1)), maxt=maxt)
+    if not raw:
+        return []
+    scored = sorted(((v - align4.W_ISJ * align4.isj_gap(p, pts), float(v), p) for v, p, _ in raw), key=lambda x: -x[0])
+    out_c = []
+    for sc, v, p in scored:
+        if not (SCALE[0] <= p[0] <= SCALE[1]):
+            continue
+        pos = apply(p, uv)
+        if all(np.median(np.linalg.norm(pos - apply(o['p'], uv), axis=1)) > 3.0 for o in out_c):
+            out_c.append(dict(score=float(sc), spr=v, p=p, nbuild=nbuild(p, g)))
+            if len(out_c) >= top_k:
+                break
+    return out_c
+
+
+def rel_err(pa, ca, pb, cb):
+    xa, xb = apply(pa, np.array([ca, cb])), apply(pb, np.array([ca, cb]))
+    d = 0.5 * (np.linalg.norm(xa[1] - xb[1]) + np.linalg.norm(xa[0] - xb[0]))
+    dth = abs(math.degrees(pa[1] - pb[1]))
+    dth = min(dth, 360.0 - dth)
+    ds = abs(math.log(max(pa[0], 1e-6) / max(pb[0], 1e-6)))
+    return float(d), float(dth), float(ds)
+
+
+def extra_features(sh, placed_polys):
+    valid_p = area_only(placed_polys)
+    valid_p = valid_p[~shapely.is_empty(valid_p)]
+    if not len(valid_p):
+        return None
+    p_area = shapely.area(valid_p)
+    u = shapely.union_all(valid_p)
+    hull = shapely.convex_hull(u).buffer(5)
+
+    over_rate, touch_rate = 0.0, 0.0
+    if DONE_TREE is not None:
+        cand_idx = DONE_TREE.query(hull.buffer(5), predicate='intersects')
+        cand_idx = cand_idx[DONE_SHEET[cand_idx] != sh]
+        if len(cand_idx):
+            others = DONE[cand_idx]
+            otree = shapely.STRtree(others)
+            inner = shapely.buffer(valid_p, -1.0)
+            a_i, b_i = otree.query(inner, predicate='intersects')
+            ov = np.zeros(len(valid_p))
+            if len(a_i):
+                np.add.at(ov, a_i, shapely.area(shapely.intersection(inner[a_i], others[b_i])))
+            over_rate = float((ov / np.maximum(p_area, 1.0) > 0.2).mean())
+            outer = shapely.make_valid(shapely.buffer(shapely.buffer(u, 2), -2))
+            rings = [x.exterior for x in getattr(outer, 'geoms', [outer]) if x.geom_type == 'Polygon']
+            if rings:
+                pts = [shapely.line_interpolate_point(ring, d) for ring in rings for d in np.arange(0, ring.length, 4.0)]
+                if pts:
+                    pts_arr = np.array(pts, dtype=object)
+                    hit = np.unique(otree.query(shapely.buffer(pts_arr, 3.0), predicate='intersects')[0])
+                    touch_rate = float(len(hit) / len(pts_arr))
+
+    road_rate = 0.0
+    if RTREE is not None:
+        in_hull = shapely.contains_xy(hull, RXY[:, 0], RXY[:, 1])
+        r_sub = RXY[in_hull]
+        if len(r_sub) >= 10:
+            ptree = shapely.STRtree(valid_p)
+            in_p = np.unique(ptree.query(shapely.points(r_sub), predicate='intersects')[0])
+            road_rate = float(1.0 - len(in_p) / len(r_sub))
+
+    fill_med, fill_iqr, used_rate, v_area = 0.0, 1.0, 0.0, 0.0
+    if BTREE is not None:
+        b_idx = BTREE.query(hull, predicate='intersects')
+        if len(b_idx) >= 5:
+            bs, ba = B[b_idx], BAREA[b_idx]
+            ptree = shapely.STRtree(valid_p)
+            bi, pi = ptree.query(bs, predicate='intersects')
+            if len(bi):
+                inter = shapely.area(shapely.intersection(bs[bi], valid_p[pi]))
+                frac = inter / np.maximum(ba[bi], 1.0)
+                best_frac, best_p = np.zeros(len(bs)), np.full(len(bs), -1)
+                for k in range(len(bi)):
+                    if frac[k] > best_frac[bi[k]]:
+                        best_frac[bi[k]] = frac[k]
+                        best_p[bi[k]] = pi[k]
+                some = np.bincount(bi, frac, len(bs)) > 0.3
+                good = some & (best_frac >= 0.85)
+                if some.sum() >= 5:
+                    v_area = float(ba[good].sum() / max(ba[some].sum(), 1.0))
+                if good.sum() >= 3:
+                    fills = ba[good] / np.maximum(p_area[best_p[good]], 1.0)
+                    fill_med = float(np.median(fills))
+                    fill_iqr = float(np.subtract(*np.percentile(fills, [75, 25])))
+                    used_rate = float(len(np.unique(best_p[good])) / len(valid_p))
+
+    return dict(over=over_rate, touch=touch_rate, road=road_rate,
+                fill=fill_med, fill_iqr=fill_iqr, used=used_rate, v_area=v_area)
+
+
+def predict_prob(feat_dict):
+    x = np.array([feat_dict[f] for f in MODEL['features']], dtype=float)
+    z = (x - np.array(MODEL['mean'])) / np.array(MODEL['std'])
+    logit = float(MODEL['intercept'] + np.dot(z, np.array(MODEL['weights'])))
+    return float(1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, logit)))))
+
+
+def solve_one(n):
+    r = res[n]
+    geoms = np.array([geo[(r['file'], i)] for i in r['ids']], dtype=object)
+    already = np.zeros(len(r['ids']), dtype=bool)
+    for b in r.get('blocks', []):
+        if b.get('conf') and b.get('sure') is not False:
+            already |= b['mask']
+
+    lab, keep = blocks.split_blocks(geoms, min_n=MIN_BLOCK_N)
+    blk_masks = [lab == k for k in keep if not ((lab == k) & already).any()]
+    if len(blk_masks) < 2:
+        return None
+
+    starts = dedup_ps(list(r.get('near', [])) + [x[2] for x in r.get('cands', [])])
+    if not starts:
+        return None
+    binfo = []
+    for msk in blk_masks:
+        g = geoms[msk]
+        cands = block_candidates(g, starts, r['pts'])
+        if not cands:
+            continue
+        hull = shapely.convex_hull(shapely.union_all(list(g)))
+        binfo.append(dict(msk=msk, n=int(msk.sum()), cen=np.array(hull.centroid.coords[0]), hull=hull, cands=cands))
+    if len(binfo) < 2:
+        return None
+
+    hyps = []
+    for k, bk in enumerate(binfo):
+        for ci, ck in enumerate(bk['cands']):
+            chosen, spring_errs = {k: ci}, []
+            world_hulls = [shapely.transform(bk['hull'], lambda a, p=ck['p']: apply(p, a))]
+            for l, bl in enumerate(binfo):
+                if l == k:
+                    continue
+                best_j, best_val, best_d, best_h = None, -1e9, 999.0, None
+                for cj, cl in enumerate(bl['cands']):
+                    d, dth, ds = rel_err(ck['p'], bk['cen'], cl['p'], bl['cen'])
+                    if d > D_MAX or dth > DTH_MAX or ds > DS_MAX:
+                        continue
+                    hl_world = shapely.transform(bl['hull'], lambda a, p=cl['p']: apply(p, a))
+                    if any(hl_world.intersection(hw).area > 0.15 * min(hl_world.area, hw.area) for hw in world_hulls):
+                        continue
+                    val = cl['score'] - LAM * d
+                    if val > best_val:
+                        best_j, best_val, best_d, best_h = cj, val, d, hl_world
+                if best_j is not None:
+                    chosen[l] = best_j
+                    spring_errs.append(best_d)
+                    world_hulls.append(best_h)
+            if len(chosen) < 2:
+                continue
+            tot_nb = sum(binfo[idx]['cands'][j]['nbuild'] for idx, j in chosen.items())
+            if tot_nb < MIN_TOT_BUILD:
+                continue
+            w_sc = sum(binfo[idx]['cands'][j]['score'] * max(binfo[idx]['cands'][j]['nbuild'], 1) for idx, j in chosen.items()) / max(tot_nb, 1)
+            mean_d = float(np.mean(spring_errs))
+            ref_pts = {idx: apply(binfo[idx]['cands'][j]['p'], binfo[idx]['cen'][None])[0] for idx, j in chosen.items()}
+            sum_sc = sum((binfo[idx]['cands'][j]['score'] - LAM * (0.0 if idx == k else rel_err(ck['p'], bk['cen'], binfo[idx]['cands'][j]['p'], binfo[idx]['cen'])[0]))
+                         * max(binfo[idx]['cands'][j]['nbuild'], 1) for idx, j in chosen.items())
+            hyps.append(dict(chosen=chosen, n_blocks=len(chosen), tot_nb=tot_nb,
+                             w_sc=float(w_sc), mean_d=mean_d, obj=float(w_sc - LAM * mean_d),
+                             sum_sc=float(sum_sc), ref_pts=ref_pts))
+    if not hyps:
+        return None
+    hyps.sort(key=lambda h: -h['sum_sc'])
+    best = hyps[0]
+
+    def hyp_apart(h1, h2):
+        common = set(h1['ref_pts']) & set(h2['ref_pts'])
+        return True if not common else np.median([np.linalg.norm(h1['ref_pts'][i] - h2['ref_pts'][i]) for i in common]) > 5.0
+
+    other_hyps = [h for h in hyps[1:] if hyp_apart(best, h)]
+    alt_num = 0.0
+    for idx, j in best['chosen'].items():
+        p1, c1 = binfo[idx]['cands'][j]['p'], binfo[idx]['cen']
+        x1 = apply(p1, c1[None])[0]
+        alt_sc = max((cc['score'] for cc in binfo[idx]['cands'] if np.linalg.norm(apply(cc['p'], c1[None])[0] - x1) > 5.0), default=0.0)
+        alt_num += alt_sc * max(binfo[idx]['cands'][j]['nbuild'], 1)
+    alt_w_sc = alt_num / max(best['tot_nb'], 1)
+    best_other_obj = max((h['obj'] for h in other_hyps), default=alt_w_sc - LAM * 10.0)
+    margin_hyp = float(best['obj'] - max(best_other_obj, alt_w_sc - LAM * 10.0))
+
+    # 仮アフィン仕上げ後の特徴量を計算
+    all_aff_polys = []
+    chosen_blocks = []
+    for idx, j in best['chosen'].items():
+        p = binfo[idx]['cands'][j]['p']
+        idxs = np.flatnonzero(binfo[idx]['msk'])
+        placed = shapely.make_valid(np.array([shapely.transform(geoms[pi], lambda a, p=p: apply(p, a)) for pi in idxs], dtype=object))
+        valid_p = area_only(placed)
+        non_empty = ~shapely.is_empty(valid_p)
+        near_b = B[np.unique(BTREE.query(valid_p[non_empty], predicate='intersects')[1])] if (BTREE is not None and non_empty.any()) else np.array([], dtype=object)
+        try:
+            shift = adjust.solve(valid_p[non_empty], near_b) if len(near_b) >= adjust.MIN_BUILDINGS else None
+        except Exception:
+            shift = None
+        all_aff_polys.extend(shapely.transform(placed, shift) if shift is not None else placed)
+        chosen_blocks.append((binfo[idx]['msk'], p, binfo[idx]['cands'][j]['spr']))
+
+    ef = extra_features(r['sheet'], np.array(all_aff_polys, dtype=object))
+    if ef is None:
+        return None
+    feats = dict(w_sc=best['w_sc'], mean_d=best['mean_d'], margin_hyp=margin_hyp,
+                 margin_indep=float(best['w_sc'] - alt_w_sc), n_blocks=best['n_blocks'], **ef)
+    prob = predict_prob(feats)
+    if prob < MODEL['threshold'] or ef['over'] > MODEL['max_over']:
+        return None
+    return dict(idx=n, prob=prob, blocks=chosen_blocks)
+
+
+def add_results(found):
+    """確率の高い図郭から順に、置き終わった筆と重ならないものだけを街区として足す"""
+    placed = []
+    added_sheets, added_blocks = 0, 0
+    for item in sorted(found, key=lambda x: -x['prob']):
+        r = res[item['idx']]
+        geoms = np.array([geo[(r['file'], i)] for i in r['ids']], dtype=object)
+        blk_gs = [shapely.make_valid(shapely.transform(geoms[msk], lambda a, p=p: apply(p, a))) for msk, p, _ in item['blocks']]
+        gs_arr = np.array([g for gs in blk_gs for g in gs], dtype=object)
+        near = []
+        if DONE_TREE is not None:
+            k = DONE_TREE.query(shapely.box(*shapely.total_bounds(gs_arr)))
+            k = k[DONE_SHEET[k] != r['sheet']]
+            near = list(DONE[k])
+        others = shapely.make_valid(np.array([*near, *placed], dtype=object))
+        if len(others):
+            a, f = fit.share(gs_arr, others, 'parcel')
+            if (np.bincount(a, f, len(gs_arr)) > 0.2).sum() > SHEET_OVER * max(len(gs_arr), 1):
+                continue
+        # 同じ図郭内で足す街区どうしの重なりも防ぐ
+        self_over = 0
+        for bi, gs in enumerate(blk_gs):
+            peers = [g for bj, bgs in enumerate(blk_gs) if bj != bi for g in bgs]
+            if peers:
+                a, f = fit.share(gs, np.array(peers, dtype=object), 'parcel')
+                self_over += int((np.bincount(a, f, len(gs)) > 0.2).sum())
+        if self_over > SHEET_OVER * max(len(gs_arr), 1):
+            continue
+        for msk, p, spr in item['blocks']:
+            r['blocks'].append(dict(mask=msk, p=p, spr=spr, margin=item['prob'], n=int(msk.sum()), n_isj=0, sure=True, spring=True))
+            added_blocks += 1
+        placed += list(gs_arr)
+        added_sheets += 1
+    return added_sheets, added_blocks
+
+
+if __name__ == '__main__':
+    targets = [n for n, r in enumerate(res)
+               if r.get('ok') and r.get('reason') in ('low_margin', 'scale')
+               and 'join' not in r and r.get('sure') is not True]
+    found = []
+    if targets:
+        with get_context('fork').Pool(int(os.environ.get('PROCS', 4))) as pool:
+            found = [x for x in pool.map(solve_one, targets, chunksize=1) if x is not None]
+    added_sheets, added_blocks = add_results(found)
+    print(len(targets), 'unsure sheets checked by spring;', added_sheets, 'sheets', added_blocks, 'blocks added')
+    pickle.dump(res, open(out, 'wb'))

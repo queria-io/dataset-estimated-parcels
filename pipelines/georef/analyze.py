@@ -50,7 +50,8 @@ for r in res:
                    else 'low_margin' if not clear(r, TH(r)[0]) else 'scale')
     for b in r['blocks']:
         b['nbuild'] = nbuild(b['p'], [gs[k] for k in np.where(b['mask'])[0]])
-        b['conf'] = clear(b, TH(b)[1]) and b['nbuild'] >= MINB and scale_ok(b['p'])
+        minb = 5 if b.get('spring') else MINB
+        b['conf'] = clear(b, TH(b)[1]) and b['nbuild'] >= minb and scale_ok(b['p'])
 # 確信ありの図郭・街区と図面の上でつながった図郭（下の段の図郭も含む）は、同じ変換で置く
 adjacent.join(res, lambda r: [geo[(r['file'], i)] for i in r['ids']])
 meta = {(f, i): (o, ch, cb, g) for f, i, o, ch, cb, g in c.sql(f"select file, fude_id, oaza, chome, chiban, lg from 'p.parquet' where city_code='{city}' and lg is not null").fetchall()}
