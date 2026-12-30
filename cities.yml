@@ -11,8 +11,32 @@ cities:
   - code: "03201"
     name: 盛岡市
     version: "12"
+  - code: "03215"
+    name: 奥州市
+    version: "12"
   - code: "05201"
     name: 秋田市
+    version: "12"
+  - code: "05203"
+    name: 横手市
+    version: "12"
+  - code: "05204"
+    name: 大館市
+    version: "12"
+  - code: "05212"
+    name: 大仙市
+    version: "12"
+  - code: "06201"
+    name: 山形市
+    version: "12"
+  - code: "06203"
+    name: 鶴岡市
+    version: "12"
+  - code: "06204"
+    name: 酒田市
+    version: "12"
+  - code: "07203"
+    name: 郡山市
     version: "12"
   - code: "08204"
     name: 古河市
@@ -26,11 +50,17 @@ cities:
   - code: "09204"
     name: 佐野市
     version: "12"
+  - code: "09208"
+    name: 小山市
+    version: "12"
   - code: "09209"
     name: 真岡市
     version: "12"
   - code: "10204"
     name: 伊勢崎市
+    version: "12"
+  - code: "10205"
+    name: 太田市
     version: "12"
   - code: "11104"
     name: さいたま市見沼区
@@ -49,6 +79,9 @@ cities:
     version: "12"
   - code: "11214"
     name: 春日部市
+    version: "12"
+  - code: "11217"
+    name: 鴻巣市
     version: "12"
   - code: "11219"
     name: 上尾市
@@ -86,6 +119,9 @@ cities:
   - code: "12236"
     name: 香取市
     version: "12"
+  - code: "12237"
+    name: 山武市
+    version: "12"
   - code: "13205"
     name: 青梅市
     version: "12"
@@ -101,6 +137,9 @@ cities:
   - code: "14111"
     name: 横浜市港南区
     version: "12"
+  - code: "14151"
+    name: 相模原市緑区
+    version: "12"
   - code: "14201"
     name: 横須賀市
     version: "12"
@@ -112,6 +151,9 @@ cities:
     version: "12"
   - code: "14211"
     name: 秦野市
+    version: "12"
+  - code: "14212"
+    name: 厚木市
     version: "12"
   - code: "14214"
     name: 伊勢原市
@@ -128,11 +170,26 @@ cities:
   - code: "15105"
     name: 新潟市秋葉区
     version: "12"
+  - code: "15107"
+    name: 新潟市西区
+    version: "12"
   - code: "15108"
     name: 新潟市西蒲区
     version: "12"
+  - code: "15204"
+    name: 三条市
+    version: "12"
   - code: "15216"
     name: 糸魚川市
+    version: "12"
+  - code: "15217"
+    name: 妙高市
+    version: "12"
+  - code: "15218"
+    name: 五泉市
+    version: "12"
+  - code: "16202"
+    name: 高岡市
     version: "12"
   - code: "17203"
     name: 小松市
@@ -146,8 +203,17 @@ cities:
   - code: "21201"
     name: 岐阜市
     version: "12"
+  - code: "21202"
+    name: 大垣市
+    version: "12"
+  - code: "21203"
+    name: 高山市
+    version: "12"
   - code: "21204"
     name: 多治見市
+    version: "12"
+  - code: "21205"
+    name: 関市
     version: "12"
   - code: "21207"
     name: 美濃市
@@ -167,6 +233,9 @@ cities:
   - code: "22138"
     name: 浜松市中央区
     version: "12"
+  - code: "22139"
+    name: 浜松市浜名区
+    version: "12"
   - code: "22203"
     name: 沼津市
     version: "12"
@@ -181,6 +250,9 @@ cities:
     version: "12"
   - code: "22212"
     name: 焼津市
+    version: "12"
+  - code: "22213"
+    name: 掛川市
     version: "12"
   - code: "22214"
     name: 藤枝市
@@ -209,6 +281,9 @@ cities:
   - code: "23210"
     name: 刈谷市
     version: "12"
+  - code: "23212"
+    name: 安城市
+    version: "12"
   - code: "23213"
     name: 西尾市
     version: "12"
@@ -230,17 +305,35 @@ cities:
   - code: "24202"
     name: 四日市市
     version: "12"
+  - code: "24203"
+    name: 伊勢市
+    version: "12"
   - code: "24207"
     name: 鈴鹿市
     version: "12"
   - code: "24208"
     name: 名張市
     version: "12"
+  - code: "26206"
+    name: 亀岡市
+    version: "12"
   - code: "34105"
     name: 広島市安佐南区
     version: "12"
+  - code: "34202"
+    name: 呉市
+    version: "12"
   - code: "34205"
     name: 尾道市
+    version: "12"
+  - code: "35201"
+    name: 下関市
+    version: "12"
+  - code: "35203"
+    name: 山口市
+    version: "12"
+  - code: "36201"
+    name: 徳島市
     version: "12"
   - code: "38201"
     name: 松山市
@@ -253,4 +346,10 @@ cities:
     version: "12"
   - code: "40203"
     name: 久留米市
+    version: "12"
+  - code: "44203"
+    name: 中津市
+    version: "12"
+  - code: "45203"
+    name: 延岡市
     version: "12"
