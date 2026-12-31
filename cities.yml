@@ -53,11 +53,20 @@ cities:
   - code: "09204"
     name: 佐野市
     version: "12"
+  - code: "09205"
+    name: 鹿沼市
+    version: "12"
   - code: "09208"
     name: 小山市
     version: "12"
   - code: "09209"
     name: 真岡市
+    version: "12"
+  - code: "09343"
+    name: 芳賀郡茂木町
+    version: "12"
+  - code: "09344"
+    name: 芳賀郡市貝町
     version: "12"
   - code: "09361"
     name: 下都賀郡壬生町
@@ -68,11 +77,26 @@ cities:
   - code: "10205"
     name: 太田市
     version: "12"
+  - code: "10382"
+    name: 甘楽郡下仁田町
+    version: "12"
+  - code: "10521"
+    name: 邑楽郡板倉町
+    version: "12"
   - code: "10523"
     name: 邑楽郡千代田町
     version: "12"
+  - code: "10525"
+    name: 邑楽郡邑楽町
+    version: "12"
+  - code: "11101"
+    name: さいたま市西区
+    version: "12"
   - code: "11102"
     name: さいたま市北区
+    version: "12"
+  - code: "11103"
+    name: さいたま市大宮区
     version: "12"
   - code: "11104"
     name: さいたま市見沼区
@@ -122,14 +146,32 @@ cities:
   - code: "11230"
     name: 新座市
     version: "12"
+  - code: "11233"
+    name: 北本市
+    version: "12"
+  - code: "11234"
+    name: 八潮市
+    version: "12"
   - code: "11235"
     name: 富士見市
     version: "12"
   - code: "11240"
     name: 幸手市
     version: "12"
+  - code: "11346"
+    name: 比企郡川島町
+    version: "12"
+  - code: "11347"
+    name: 比企郡吉見町
+    version: "12"
+  - code: "11408"
+    name: 大里郡寄居町
+    version: "12"
   - code: "11442"
     name: 南埼玉郡宮代町
+    version: "12"
+  - code: "11465"
+    name: 北葛飾郡松伏町
     version: "12"
   - code: "12101"
     name: 千葉市中央区
@@ -151,6 +193,9 @@ cities:
     version: "12"
   - code: "12204"
     name: 船橋市
+    version: "12"
+  - code: "12205"
+    name: 館山市
     version: "12"
   - code: "12206"
     name: 木更津市
@@ -182,11 +227,20 @@ cities:
   - code: "12221"
     name: 八千代市
     version: "12"
+  - code: "12223"
+    name: 鴨川市
+    version: "12"
   - code: "12224"
     name: 鎌ケ谷市
     version: "12"
   - code: "12228"
     name: 四街道市
+    version: "12"
+  - code: "12230"
+    name: 八街市
+    version: "12"
+  - code: "12233"
+    name: 富里市
     version: "12"
   - code: "12235"
     name: 匝瑳市
@@ -196,6 +250,12 @@ cities:
     version: "12"
   - code: "12237"
     name: 山武市
+    version: "12"
+  - code: "12238"
+    name: いすみ市
+    version: "12"
+  - code: "12322"
+    name: 印旛郡酒々井町
     version: "12"
   - code: "12403"
     name: 山武郡九十九里町
@@ -317,6 +377,9 @@ cities:
   - code: "14208"
     name: 逗子市
     version: "12"
+  - code: "14210"
+    name: 三浦市
+    version: "12"
   - code: "14211"
     name: 秦野市
     version: "12"
@@ -346,6 +409,9 @@ cities:
     version: "12"
   - code: "14382"
     name: 足柄下郡箱根町
+    version: "12"
+  - code: "14384"
+    name: 足柄下郡湯河原町
     version: "12"
   - code: "14401"
     name: 愛甲郡愛川町
@@ -410,6 +476,9 @@ cities:
   - code: "20206"
     name: 諏訪市
     version: "12"
+  - code: "20211"
+    name: 中野市
+    version: "12"
   - code: "20214"
     name: 茅野市
     version: "12"
@@ -440,8 +509,26 @@ cities:
   - code: "21214"
     name: 可児市
     version: "12"
+  - code: "21215"
+    name: 山県市
+    version: "12"
+  - code: "21219"
+    name: 郡上市
+    version: "12"
+  - code: "21302"
+    name: 羽島郡岐南町
+    version: "12"
+  - code: "21303"
+    name: 羽島郡笠松町
+    version: "12"
+  - code: "21362"
+    name: 不破郡関ケ原町
+    version: "12"
   - code: "21383"
     name: 安八郡安八町
+    version: "12"
+  - code: "21501"
+    name: 加茂郡坂祝町
     version: "12"
   - code: "22101"
     name: 静岡市葵区
@@ -479,6 +566,18 @@ cities:
   - code: "22214"
     name: 藤枝市
     version: "12"
+  - code: "22219"
+    name: 下田市
+    version: "12"
+  - code: "22301"
+    name: 賀茂郡東伊豆町
+    version: "12"
+  - code: "22302"
+    name: 賀茂郡河津町
+    version: "12"
+  - code: "22304"
+    name: 賀茂郡南伊豆町
+    version: "12"
   - code: "23201"
     name: 豊橋市
     version: "12"
@@ -500,6 +599,9 @@ cities:
   - code: "23207"
     name: 豊川市
     version: "12"
+  - code: "23208"
+    name: 津島市
+    version: "12"
   - code: "23210"
     name: 刈谷市
     version: "12"
@@ -512,8 +614,14 @@ cities:
   - code: "23214"
     name: 蒲郡市
     version: "12"
+  - code: "23215"
+    name: 犬山市
+    version: "12"
   - code: "23219"
     name: 小牧市
+    version: "12"
+  - code: "23221"
+    name: 新城市
     version: "12"
   - code: "23222"
     name: 東海市
@@ -530,6 +638,18 @@ cities:
   - code: "23232"
     name: 愛西市
     version: "12"
+  - code: "23234"
+    name: 北名古屋市
+    version: "12"
+  - code: "23235"
+    name: 弥富市
+    version: "12"
+  - code: "23342"
+    name: 西春日井郡豊山町
+    version: "12"
+  - code: "23425"
+    name: 海部郡蟹江町
+    version: "12"
   - code: "23441"
     name: 知多郡阿久比町
     version: "12"
@@ -538,6 +658,9 @@ cities:
     version: "12"
   - code: "23446"
     name: 知多郡美浜町
+    version: "12"
+  - code: "23447"
+    name: 知多郡武豊町
     version: "12"
   - code: "24202"
     name: 四日市市
@@ -550,6 +673,15 @@ cities:
     version: "12"
   - code: "24208"
     name: 名張市
+    version: "12"
+  - code: "24209"
+    name: 尾鷲市
+    version: "12"
+  - code: "24472"
+    name: 度会郡南伊勢町
+    version: "12"
+  - code: "26204"
+    name: 宇治市
     version: "12"
   - code: "26206"
     name: 亀岡市
