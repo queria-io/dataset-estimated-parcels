@@ -45,15 +45,16 @@ def join(res, geoms_of, steps=8):
             for r, gs, origin in new: add(r['file'], gs, r['join'], origin)
             free = rest
         return free
-    free, late = [], []  # late は recheck.py が足した図郭。前からの図郭のつながりを変えないように、あとから加える
+    free, late = [], []  # late は recheck.py が足した図郭と spring.py が足した街区。前からの図郭のつながりを変えないように、あとから加える
     for r in res:
         r.pop('join', None)  # 前の周の結果に付いたもの
         gs = np.array(geoms_of(r), dtype=object); added = r['conf'] and r.get('sure', False)
-        own = [(gs, r['p'])] if r['conf'] and not added else [(gs[b['mask']], b['p']) for b in r['blocks'] if b['conf']]
+        own = [(gs, r['p'])] if r['conf'] and not added else [(gs[b['mask']], b['p']) for b in r['blocks'] if b['conf'] and not b.get('spring')]
+        after = [(r, gs, r['p'])] if added else [(r, gs[b['mask']], b['p']) for b in r['blocks'] if b['conf'] and b.get('spring') and not r['conf']]
         for g, p in own: start(r, g, p)
-        if added: late.append((r, gs))
-        elif not own: free.append((r, gs, shapely.union_all(gs)))
+        late += after
+        if not own and not after: free.append((r, gs, shapely.union_all(gs)))
     free = spread(free)
     if late:
-        for r, gs in late: start(r, gs, r['p'])
+        for r, gs, p in late: start(r, gs, p)
         spread(free)
